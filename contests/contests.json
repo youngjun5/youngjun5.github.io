@@ -1,6 +1,65 @@
 {
-  "updated": "2026-10-24T16:27:00+09:00",
+  "updated": "2026-10-25T06:22:00+09:00",
   "items": [
+    {
+      "id": "gknu-k-heritage-short-film",
+      "title": "글로컬대학(K-인문) K-헤리티지 단편영화 제작 지원 (추가 모집)",
+      "date": "2026-10-26",
+      "added": "2026-10-25",
+      "cat": "영화",
+      "status": "접수 중",
+      "summary": "안동의 유·무형 유산을 소재로 한 15분 내외 단편영화 제작 지원 참가자 모집",
+      "img": {
+        "url": "https://www.wevity.com/upload/contest/20261023105659_41fb26ce.jpg",
+        "src": "위비티",
+        "page": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111875"
+      },
+      "specs": [
+        [
+          "주최",
+          "국립경국대학교 글로컬대학추진단"
+        ],
+        [
+          "참가 자격",
+          "국내 대학(원) 재학생 (작가·연출·편집·촬영), 개인 지원 후 6~7인 팀 구성"
+        ],
+        [
+          "주제",
+          "안동의 유·무형 유산"
+        ],
+        [
+          "접수 기간",
+          "2026-10-20 ~ 2026-10-26"
+        ],
+        [
+          "발표",
+          "2026-10-27 참가자 선발 개별 통보 (예정)"
+        ]
+      ],
+      "price": "장비·로케·멘토링·시사회 제작 지원 · 상금 미확인",
+      "release": "2026-10-26 (월) 마감",
+      "features": [
+        "15분 내외 단편영화 1편",
+        "개인별 지원",
+        "접수 방법 미확인 (주최 공고 확인)"
+      ],
+      "compare": [
+        {
+          "ours": "촬영팀",
+          "note": "대학(원)생 전용, 일반 팀은 참가 불가. 마감 임박"
+        }
+      ],
+      "sources": [
+        {
+          "name": "위비티",
+          "url": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111875"
+        },
+        {
+          "name": "주최 공식 링크 (위비티 기재, 미열람)",
+          "url": "https://glocal.gknu.ac.kr/module/bbs/view.php?mid=/community/notice&bdno=125&rdno=4118"
+        }
+      ]
+    },
     {
       "id": "guri-pick-shorts-2026h2",
       "title": "우리동네 Pick! 쇼츠공모전 (하반기)",
@@ -530,6 +589,128 @@
         {
           "name": "주최 공식 링크 (씽유 기재, 미열람)",
           "url": "https://www.yangyang.go.kr/gw/portal/yyc_news_notifi?seq=37817"
+        }
+      ]
+    },
+    {
+      "id": "sunshine-time-travel-shortform",
+      "title": "선샤인 TIME TRAVEL 숏폼 영상 공모전",
+      "date": "2026-11-12",
+      "added": "2026-10-25",
+      "cat": "숏폼",
+      "status": "접수 중",
+      "summary": "논산 선샤인스튜디오의 공간과 매력을 직접 촬영·편집한 세로 숏폼 공모",
+      "img": {
+        "url": "https://www.wevity.com/upload/contest/20261019110836_eda19930.jpg",
+        "src": "위비티",
+        "page": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111750"
+      },
+      "specs": [
+        [
+          "주최",
+          "SBS A&T / 운영 (주)진심커뮤니케이션"
+        ],
+        [
+          "참가 자격",
+          "대한민국 국민 누구나, 개인 또는 5인 이하 팀, 1인(팀) 1편"
+        ],
+        [
+          "주제",
+          "선샤인스튜디오(논산)의 공간과 매력"
+        ],
+        [
+          "접수 기간",
+          "2026-10-12 ~ 2026-11-12 24:00"
+        ],
+        [
+          "발표",
+          "2026-11-16 16:00"
+        ]
+      ],
+      "price": "총 400만 원 (4팀) · 대상 200만 원",
+      "release": "2026-11-12 (목) 마감",
+      "features": [
+        "1 ~ 3분, 9:16",
+        "1080×1920 이상, MP4",
+        "직접 촬영·편집 원본",
+        "구글폼 신청 → 방문 승인 후 현장 촬영",
+        "릴스·쇼츠 전체공개 업로드 + 원본 이메일"
+      ],
+      "compare": [
+        {
+          "ours": "촬영팀",
+          "note": "5인 이하 팀 가능, 세트장 현장 촬영형이라 촬영팀에 적합. 논산 방문 필요"
+        }
+      ],
+      "sources": [
+        {
+          "name": "위비티",
+          "url": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111750"
+        },
+        {
+          "name": "신청 구글폼 (위비티 기재, 미열람)",
+          "url": "https://docs.google.com/forms/d/e/1FAIpQLSffpfSgOU1UQHK-kpsjUXhgGewCGGhDIbnirpGBC07JMQg0xQ/viewform"
+        }
+      ]
+    },
+    {
+      "id": "sjcu-military-ai-shortform-ad",
+      "title": "세종사이버대 국방융합학과 AI 영상 숏폼·광고 공모전",
+      "date": "2026-11-12",
+      "added": "2026-10-25",
+      "cat": "AI",
+      "status": "접수 중",
+      "summary": "세종사이버대 국방융합학과를 알리는 생성형 AI 숏폼·광고 영상 공모",
+      "img": {
+        "url": "https://www.wevity.com/upload/contest/20261022171157_e6079c35.jpg",
+        "src": "위비티",
+        "page": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111787"
+      },
+      "specs": [
+        [
+          "주최",
+          "세종사이버대학교 국방융합학과"
+        ],
+        [
+          "참가 자격",
+          "세종사이버대 재학·졸업생 및 고등학생 이상 일반인, 개인만 (1인 최대 3점)"
+        ],
+        [
+          "주제",
+          "누구나 배우기 쉽고, 군인에게 더 가까운 국방융합학과"
+        ],
+        [
+          "접수 기간",
+          "2026-05-27 ~ 2026-11-12"
+        ],
+        [
+          "발표",
+          "심사 2026-11-27 · 시상 2026-12-11"
+        ]
+      ],
+      "price": "총 120만 원 · 대상 50만 원",
+      "release": "2026-11-12 (목) 마감",
+      "features": [
+        "AI 숏폼: 10 ~ 50초, 9:16",
+        "AI 광고: 30초 고정, 16:9",
+        "생성형 AI 제작, 편집 등 후작업 원칙적 금지",
+        "학과명·교표 필수, mp4 등",
+        "응모신청서 + 파일 이메일 접수"
+      ],
+      "compare": [
+        {
+          "ours": "촬영팀",
+          "note": "개인 전용, 후편집 금지라 촬영·편집 역량 활용 어려움. 상금 작음"
+        }
+      ],
+      "sources": [
+        {
+          "name": "위비티",
+          "url": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111787"
+        },
+        {
+          "name": "세종사이버대 국방융합학과 공지",
+          "url": "https://cms.sjcu.ac.kr/military/news/notice.do?mode=view&articleNo=135178&article.offset=0&articleLimit=10"
         }
       ]
     },
@@ -2006,6 +2187,66 @@
         {
           "name": "주최 공식 링크 (씽유 기재, 미열람)",
           "url": "http://www.nexmuse.kr"
+        }
+      ]
+    },
+    {
+      "id": "kaoh-oral-health-works-2026",
+      "title": "2026 구강보건 작품 공모전",
+      "date": "2027-01-20",
+      "added": "2026-10-25",
+      "cat": "영상",
+      "status": "접수 중",
+      "summary": "'함께 돌보는 건강한 미소' 주제의 구강건강 UCC·애니메이션·숏폼 공모",
+      "img": {
+        "url": "https://www.wevity.com/upload/contest/20261023100407_4ad08965.jpg",
+        "src": "위비티",
+        "page": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111792"
+      },
+      "specs": [
+        [
+          "주최",
+          "대한구강보건협회"
+        ],
+        [
+          "참가 자격",
+          "제한 없음, 개인 또는 팀"
+        ],
+        [
+          "주제",
+          "함께 돌보는 건강한 미소 (나·가족·우리 모두의 구강건강)"
+        ],
+        [
+          "접수 기간",
+          "2026-10-22 ~ 2027-01-20"
+        ],
+        [
+          "발표",
+          "1차 2027-02-26 · 최종 2027-03-06"
+        ]
+      ],
+      "price": "대상 300만 원 (보건복지부장관상) · 총상금 미확인",
+      "release": "2027-01-20 (수) 마감",
+      "features": [
+        "UCC·애니메이션 3분 이내 / 숏폼 1분 미만",
+        "FHD 이상, 파일 형식 미확인",
+        "AI는 일부 보조만 허용",
+        "응모신청서 + 이메일 접수"
+      ],
+      "compare": [
+        {
+          "ours": "촬영팀",
+          "note": "자격 제한 없고 팀 가능, 마감 여유 있어 연출형 UCC로 준비 가능"
+        }
+      ],
+      "sources": [
+        {
+          "name": "위비티",
+          "url": "https://www.wevity.com/?c=find&s=1&gub=1&cidx=10&gbn=view&gp=1&ix=111792"
+        },
+        {
+          "name": "대한구강보건협회 공지",
+          "url": "https://www.dental.or.kr/bbs/board.php?bo_table=board1&wr_id=231"
         }
       ]
     }
