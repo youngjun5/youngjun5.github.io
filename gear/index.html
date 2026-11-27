@@ -25,6 +25,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="GEAR">
 <title>GEAR · CARECENTER</title>
+<script src="client-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.58.0/dist/umd/supabase.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -242,7 +243,7 @@
   <div><h1>GEAR</h1><div class="sub">케어코너즈 촬영 장비</div></div>
 </div>
 
-<nav class="gtabs"><a href="./" class="on">목록</a><a href="setup.html">셋업</a></nav>
+<nav class="gtabs"><a href="./" class="on">목록</a><a href="setup.html">셋업</a><a href="equipment/">학습 카드</a></nav>
 <main class="content">
   <div class="intro">
     <p class="eyebrow">CARECENTER GEAR</p>
@@ -454,9 +455,7 @@
   });
 
   /* ═══ 직접 추가한 장비 — Supabase carescript 행 'gear-custom' (셋업 탭도 같이 읽음) ═══ */
-  var SB = { url:'https://mgvqhrdhshpuamihfvnp.supabase.co',
-    anon:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ndnFocmRoc2hwdWFtaWhmdm5wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg2MTE4NjQsImV4cCI6MjEwNDE4Nzg2NH0.fjDJuG-47YHU63lydUSZGAGg3FQ-DLGLp9ufnJ4SN30',
-    table:'carescript', row:'gear-custom' };
+  var SB = window.gearConfig;
   var base = [], custom = { schema:1, items:{} }, db = null;
   function imgSrc(f){ return /^(https?:|data:)/i.test(f) ? f : "images/" + f; }
   function rebuild(){

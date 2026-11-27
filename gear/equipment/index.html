@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#28241d"><link rel="icon" href="../../icon-192.png">
+<title>CARE EQUIPMENT · CARECENTER</title>
+<link rel="stylesheet" href="equipment.css">
+<script src="../client-config.js" defer></script><script src="equipment.js" defer></script>
+</head>
+<body>
+<div class="scenery" aria-hidden="true"></div><div class="shade" aria-hidden="true"></div>
+<main class="gallery">
+<header class="glass topbar">
+<a class="iconbtn home" href="../../" aria-label="CARECENTER 홈" title="CARECENTER 홈" data-icon="grid"></a>
+<span class="top-line"></span><a class="parent" href="../">CARECENTER</a>
+<h1>CARE EQUIPMENT</h1><span class="topcount" id="topcount"></span>
+<button class="iconbtn" id="search" aria-label="장비 찾기" title="장비 찾기 (/)" data-icon="search"></button>
+</header>
+<nav class="glass rail" aria-label="카드 메뉴">
+<button id="browse" class="iconbtn" aria-label="장비 목록" title="장비 목록" data-icon="stack"></button>
+<button id="saved" class="iconbtn" aria-label="북마크한 장비" title="북마크한 장비" data-icon="bookmark"></button>
+<button id="comment" class="iconbtn" aria-label="팀 코멘트 편집" title="팀 코멘트 편집" data-icon="edit"></button>
+</nav>
+<section class="exhibit" aria-label="장비 카드 갤러리">
+<div id="viewport" class="deck-viewport"><div id="runway" class="deck-runway">
+<div id="stops" class="snap-stops" aria-hidden="true"></div>
+<div class="deck" id="deck"></div></div></div><p id="load" role="status">장비 카드를 불러오는 중…</p>
+</section>
+<section id="shelf" hidden aria-label="펼친 장비 카드">
+<div id="shelf-track"><div id="shelf-stops" aria-hidden="true"></div><div id="shelf-pages"></div></div>
+</section>
+<footer class="controls">
+<div class="navigator"><button class="glass arrow" id="prev" aria-label="이전 장비" data-icon="left"></button>
+<button id="catalog" class="glass selector"><span class="selector-icon" data-icon="stack"></span><span><strong id="collection">전체 장비</strong><small id="position">장비 목록</small></span><span class="select-search" data-icon="search"></span></button>
+<button class="glass arrow" id="next" aria-label="다음 장비" data-icon="right"></button></div>
+<div class="view-options"><div class="dots" id="dots" aria-label="가까운 장비"></div>
+<button id="spread" class="glass spread-button" aria-controls="shelf" aria-expanded="false"><span data-icon="grid"></span><span id="spread-label">펼쳐보기</span></button></div>
+</footer>
+</main>
+<dialog id="library" aria-labelledby="library-title"><div class="sheet"><header><h2 id="library-title">장비 찾기</h2><button class="iconbtn close" aria-label="닫기" data-icon="close"></button></header>
+<label class="query"><span data-icon="search"></span><input id="query" type="search" placeholder="장비 이름이나 기능 검색" aria-label="장비 이름이나 기능 검색"></label>
+<div class="filters"><select id="category" aria-label="장비 분류"></select><button id="bookmarkfilter" aria-pressed="false">북마크</button></div>
+<p class="muted" id="resultcount"></p><div class="results" id="results"></div></div></dialog>
+<dialog id="detail"><div class="sheet"><header><div><small id="detailtype"></small><h2 id="detailname"></h2></div><button class="iconbtn close" aria-label="닫기" data-icon="close"></button></header>
+<div class="detailbody"><div class="detailvisual" id="detailvisual"></div><div class="detailspec" id="detailspec"></div><h3>기능</h3><p id="description"></p>
+<h3>함께 쓰는 장비</h3><div class="chips" id="matches"></div>
+<form id="noteform"><label for="note">팀 코멘트</label><textarea id="note" rows="3" maxlength="2000" placeholder="우리 팀에서 언제, 어떻게 쓰는지 적어 주세요."></textarea>
+<div class="editactions"><label class="attach"><span data-icon="image"></span>사진 등록<input id="photo" type="file" accept="image/*"></label><button class="save" id="save" type="submit">저장</button></div>
+<p class="muted" id="savestatus" role="status"></p></form><div id="credit"></div></div></div></dialog>
+<script id="snapshot" type="application/json"></script>
+</body></html>
