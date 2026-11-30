@@ -341,3 +341,6 @@ canvas.gl{filter:var(--glf)}
   .prow .lu .cap small{font-size:9px;min-height:0}
   .prow .lu .cap b{font-size:10px}
 }
+
+/* 배치도 고유의 무대·좌석 색상은 두 테마에서 동일하게 표시한다. */
+.seating .world img,.mini.seating img,.seating canvas.gl{filter:none}
