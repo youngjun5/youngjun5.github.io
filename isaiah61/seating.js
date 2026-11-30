@@ -78,6 +78,149 @@ const hallSeating = (() => {
     ctx.font='bold 12px sans-serif';ctx.fillText('기둥',367,496);
     ctx.restore();
   }
+  // 한 쌍씩 배정해 좌우 대칭을 보존한다. 중앙 블록도 중심선 양쪽을 쌍으로 센다.
+  const seatPairs = [['A','B'],['C1','E1'],['C2','E2'],['D','D'],
+    ['F1','H1'],['F2','H2'],['F3','H3'],['G1','G1'],['G2','G2'],['G3','G3']];
+  const pairTarget = 5000;
+  let chairLayout;
+  function seatRows(left, right, pitch) {
+    const r=regions.find(r=>r.label===left);
+    const xs=[], ys=[];
+    for(const [, ...args] of r.commands)for(let i=0;i<args.length;i+=2){xs.push(args[i]);ys.push(args[i+1]);}
+    const xmin=Math.min(...xs), xmax=Math.min(367,Math.max(...xs)), ymin=Math.min(...ys), ymax=Math.max(...ys);
+    const bend=left==='A'?.0016:left.startsWith('C')?.0011:.00052;
+    const stepZ=pitch*1.6, span=x=>bend*(x-367)**2;
+    const labelHalf=r.label.length===1?13:20;
+    const rows=[];
+    for(let z=ymin;z<=ymax+span(xmin);z+=stepZ){
+      let run=[];
+      for(let x=367-pitch/2; x>=xmin; x-=pitch){
+        if(x>xmax)continue;
+        const y=z-span(x), slope=-2*bend*(x-367), angle=Math.atan(slope);
+        // 금형의 네 모서리와 여유 폭을 도면 안에서 검사한다 (도면 1px ≈ 0.153m).
+        const c=Math.cos(angle),s=Math.sin(angle);
+        const fits=(Math.abs(x-r.anchor[0])>labelHalf+2.5 || Math.abs(y-r.anchor[1])>15.5) &&
+          [-1,1].every(i=>[-1,1].every(j=>hit.isPointInPath(r.path,x+i*1.8*c-j*2.1*s,y+i*1.8*s+j*2.1*c)));
+        if(fits)run.push({x,y,angle});
+        else if(run.length){rows.push({left,right,seats:run});run=[];}
+      }
+      if(run.length)rows.push({left,right,seats:run});
+    }
+    return rows;
+  }
+  function seatsByRegion() {
+    if(chairLayout)return chairLayout;
+    // 도면 비율에서 좌우 약 0.54m, 앞뒤 약 0.86m. 실제 지정석 번호는 제공되지 않았다.
+    const rows=seatPairs.flatMap(([l,r])=>seatRows(l,r,3.5));
+    const capacity=rows.reduce((sum,row)=>sum+row.seats.length,0);
+    let assigned=0;
+    for(const row of rows){
+      const share=row.seats.length*pairTarget/capacity;
+      row.count=Math.floor(share);row.remainder=share-row.count;assigned+=row.count;
+    }
+    const byRemainder=rows.slice().sort((a,b)=>b.remainder-a.remainder);
+    for(let i=0;i<pairTarget-assigned;i++)byRemainder[i].count++;
+    const layout=new Map();
+    for(const [l,r] of seatPairs){layout.set(l,[]);layout.set(r,[]);}
+    for(const row of rows){
+      const start=Math.floor((row.seats.length-row.count)/2);
+      for(const seat of row.seats.slice(start,start+row.count)){
+        layout.get(row.left).push(seat);
+        layout.get(row.right).push({x:734-seat.x,y:seat.y,angle:-seat.angle});
+      }
+    }
+    chairLayout=layout;
+    return layout;
+  }
+
+  function buildChairs(T,pl,world,toM) {
+    const layout=seatsByRegion(), geometry=plasticChairGeometry(T);
+    const material=new T.MeshPhongMaterial({color:0x567782,specular:0x53666c,shininess:34,side:T.DoubleSide});
+    // 전체 보기에서는 좌판과 등판의 윤곽만 그려 작은 화면의 부하를 줄인다.
+    const distant=new T.BufferGeometry();
+    distant.setAttribute('position',new T.Float32BufferAttribute([
+      -.21,.43,-.20,.21,.43,-.20,-.21,.43,.16,.21,.43,.16,
+      -.19,.79,.21,.19,.79,.21,-.18,0,.17,.18,0,.17
+    ],3));distant.setIndex([0,2,1,1,2,3,2,4,3,3,4,5,2,6,0,3,1,7]);distant.computeVertexNormals();
+    const shadowCanvas=document.createElement('canvas');shadowCanvas.width=shadowCanvas.height=64;
+    const ctx=shadowCanvas.getContext('2d'),fade=ctx.createRadialGradient(32,32,6,32,32,32);
+    fade.addColorStop(0,'rgba(0,0,0,.32)');fade.addColorStop(.55,'rgba(0,0,0,.20)');fade.addColorStop(1,'rgba(0,0,0,0)');
+    ctx.fillStyle=fade;ctx.fillRect(0,0,64,64);
+    const shadowMat=new T.MeshBasicMaterial({map:new T.CanvasTexture(shadowCanvas),transparent:true,depthWrite:false});
+    const shadowShape=new T.PlaneGeometry(.61,.66);shadowShape.rotateX(-Math.PI/2);shadowShape.translate(.025,.008,.025);
+    const transform=new T.Object3D(), blocks=[];
+    const frustum=new T.Frustum(),vp=new T.Matrix4();
+    world.userData.chairs={
+      geometries:[geometry,distant],blocks,
+      update(cam,screenHeight){
+        vp.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse);frustum.setFromProjectionMatrix(vp);
+        const detailDistance=screenHeight*.46/(2*Math.tan(cam.fov*Math.PI/360)*10);
+        for(const {mesh,shadow,bounds} of blocks){
+          mesh.visible=frustum.intersectsBox(bounds);
+          if(mesh.visible){
+            shadow.visible=bounds.distanceToPoint(cam.position)<detailDistance;
+            mesh.geometry=shadow.visible?geometry:distant;
+          }
+        }
+      }
+    };
+    for(const [label,seats] of layout){
+      const r=regions.find(r=>r.label===label),mesh=new T.InstancedMesh(distant,material,seats.length);
+      const bounds=new T.Box3();
+      mesh.name='좌석 '+label;mesh.userData.section=label;
+      // r128의 인스턴스 컬링은 개별 의자가 아닌 원본 형상만 참조한다.
+      mesh.frustumCulled=false;
+      seats.forEach(({x,y,angle},i)=>{
+        const [mx,mz]=toM(pl,...fraction(pl,x,y));
+        transform.position.set(mx,r.height,mz);transform.rotation.y=-angle;transform.updateMatrix();
+        mesh.setMatrixAt(i,transform.matrix);bounds.expandByPoint(transform.position);
+      });
+      mesh.instanceMatrix.needsUpdate=true;world.add(mesh);
+      const shadow=new T.InstancedMesh(shadowShape,shadowMat,seats.length);
+      shadow.instanceMatrix=mesh.instanceMatrix;shadow.frustumCulled=false;mesh.add(shadow);
+      bounds.expandByScalar(.82);
+      const [x,z]=toM(pl,...fraction(pl,...r.anchor));
+      blocks.push({label,mesh,shadow,bounds,x,z});
+    }
+  }
+  // 한 장으로 이어지는 곡면 좌판·등판. 등판 윗부분에는 손잡이 구멍을 남긴다.
+  function plasticChairGeometry(T) {
+    const positions=[],indices=[];
+    const vertex=(x,y,z)=>{positions.push(x,y,z);return positions.length/3-1;};
+    const quad=(a,b,c,d)=>indices.push(a,b,d,b,c,d);
+    const columns=[-1,-.77,-.34,.34,.77,1];
+    const bands=[
+      // 반폭, 중심 높이, 앞뒤 위치, 가장자리 들림, 가장자리의 전후 변화
+      [.185,.395,-.216,.010,.025],[.226,.435,-.192,.016,.024],
+      [.226,.417,.052,.031,-.012],[.203,.446,.148,.032,-.026],
+      [.201,.510,.180,.010,-.036],[.211,.690,.215,.003,-.053],
+      [.191,.747,.222,.000,-.052],[.186,.789,.224,-.018,-.051]
+    ];
+    const skin=bands.map(([w,y,z,lift,sweep])=>columns.map(t=>vertex(t*w,y+t*t*lift,z+t*t*sweep)));
+    for(let j=0;j<skin.length-1;j++)for(let k=0;k<columns.length-1;k++){
+      if(j===5 && k===2)continue;
+      quad(skin[j][k],skin[j+1][k],skin[j+1][k+1],skin[j][k+1]);
+    }
+    // 바깥 테두리에 두께를 주고 각진 하단을 둥근 등판과 연결한다.
+    const rim=[];
+    for(let k=0;k<columns.length;k++)rim.push(skin[0][k]);
+    for(let j=1;j<skin.length;j++)rim.push(skin[j][columns.length-1]);
+    for(let k=columns.length-2;k>=0;k--)rim.push(skin[skin.length-1][k]);
+    for(let j=skin.length-2;j>0;j--)rim.push(skin[j][0]);
+    const lip=rim.map(i=>vertex(positions[i*3],positions[i*3+1],positions[i*3+2]));
+    const underside=rim.map(i=>vertex(positions[i*3]*.99,positions[i*3+1]-.018,positions[i*3+2]+.012));
+    for(let i=0;i<rim.length;i++){const next=(i+1)%rim.length;quad(lip[i],lip[next],underside[next],underside[i]);}
+    // 네 다리는 바닥 쪽으로 벌어지며 아래로 갈수록 가늘어진다.
+    for(const sx of [-1,1])for(const sz of [-1,1]){
+      const ring=(x,y,z,hx,hz)=>[[-1,-1],[-1,1],[1,1],[1,-1]].map(([dx,dz])=>vertex(x+dx*hx,y,z+dz*hz));
+      const foot=ring(sx*.204,.003,sz*.186,.013,.016), hip=ring(sx*.169,.44,sz*.13,.030,.031);
+      for(let k=0;k<4;k++){const next=(k+1)%4;quad(foot[k],foot[next],hip[next],hip[k]);}
+    }
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+    g.setIndex(indices);g.computeVertexNormals();
+    return g;
+  }
   // 단면과 상판 UV가 2D 도면과 같은 경로·같은 좌표 변환을 사용한다.
   function build(T,pl,texture,world,{toM,fromM,mPerFrac}) {
     const [fw,fh]=mPerFrac(pl);
@@ -100,6 +243,7 @@ const hallSeating = (() => {
       const side=new T.MeshLambertMaterial({color:r.label==='FOH'?'#9c8864':r.color});
       world.add(new T.Mesh(geometry,[top,side]));
     }
+    buildChairs(T,pl,world,toM);
   }
   return {paint,build,heightAt,fraction,floor};
 })();

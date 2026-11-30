@@ -344,3 +344,5 @@ canvas.gl{filter:var(--glf)}
 
 /* 배치도 고유의 무대·좌석 색상은 두 테마에서 동일하게 표시한다. */
 .seating .world img,.mini.seating img,.seating canvas.gl{filter:none}
+
+.seat-menu{position:absolute;top:10px;left:10px;z-index:6;max-width:55%;min-height:34px;padding:4px 7px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 13px system-ui;cursor:pointer}

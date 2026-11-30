@@ -521,6 +521,7 @@ function updatePV(){
     fb.innerHTML=`<button class="chip ${!V.filter?'on':''}" data-f="">전체 ${tot}</button>`+FILTERS.map(([r,l])=>`<button class="chip ${V.filter===r?'on':''}" data-f="${r}"><span style="width:9px;height:9px;border-radius:3px;background:${RIGC[r]}"></span>${l} ${cnt(r)}</button>`).join('')+
       (S.teams.length?S.teams.map(t=>`<button class="chip ${(stageTeam()||{}).id===t.id?'on':''}" data-team="${t.id}">${ic('mic',14)}${esc(t.name||'팀')}</button>`).join('')+(V.team?`<button class="chip dash" data-team="">자동</button>`:''):'');}
   $('[data-pa="edit"]',PV.el).hidden=!pl;$('.bigadd',PV.el).hidden=!!pl;PV.tray.hidden=!pl;PV.stage.classList.toggle('armed',!!V.armed);
+  if(PV.seatMenu)PV.seatMenu.hidden=!m3||pl?.gen!=='hall';
   PV.world.hidden=!pl||m3;PV.gl.hidden=!pl||!m3;PV.m3.hidden=!pl||!m3;
   if(!pl){PV.insp.hidden=true;return;}
   PV.stage.classList.toggle('seating',pl.gen==='hall');
@@ -547,7 +548,7 @@ async function setMode(m){
 function bindGestures(el){
   const Pm=new Map();let last=null,t0=0,moved=0;
   const snap=()=>{if(Pm.size<2)return null;const [a,b]=[...Pm.values()];return {d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};};
-  el.addEventListener('pointerdown',e=>{if(e.target.closest('.mk,.insp,.zoom,.bigadd'))return;try{el.setPointerCapture(e.pointerId);}catch(_){}Pm.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});if(Pm.size===1){moved=0;t0=now();}last=snap();});
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('.mk,.insp,.zoom,.bigadd,.seat-menu'))return;try{el.setPointerCapture(e.pointerId);}catch(_){}Pm.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});if(Pm.size===1){moved=0;t0=now();}last=snap();});
   el.addEventListener('pointermove',e=>{const p=Pm.get(e.pointerId);if(!p)return;const ox=p.x,oy=p.y;p.x=e.clientX;p.y=e.clientY;
     if(Pm.size===1){const dx=p.x-ox,dy=p.y-oy;moved+=Math.abs(dx)+Math.abs(dy);
       if(PV.mode==='3d')orbit(dx,dy,p.b===2||p.sh);else{PV.tx+=dx;PV.ty+=dy;applyWorld();}}
@@ -678,9 +679,11 @@ function initGL(X=PV){
 }
 function resize3D(X=PV){if(!X.G||X.mode!=='3d')return;const r=X.stage.getBoundingClientRect();if(!r.width)return;X.G.R.setSize(r.width,r.height,false);X.G.cam.aspect=r.width/r.height;X.G.cam.updateProjectionMatrix();dirty3(X);}
 function disposeGroup(g){
-  const materials=new Set(),maps=new Set();
-  g.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material)for(const m of [].concat(o.material))materials.add(m);});
+  const geometries=new Set(g.userData.chairs?.geometries),materials=new Set(),maps=new Set();
+  delete g.userData.chairs;
+  g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);});
   g.clear();
+  for(const geom of geometries)geom.dispose();
   for(const m of materials){if(m.map)maps.add(m.map);m.dispose();}
   for(const map of maps)map.dispose();
 }
@@ -700,6 +703,23 @@ function resetOrbit(X=PV){
     }
   }
   Object.assign(X.th,{theta,phi,dist,tx:0,tz:0});
+  if(X.seatMenu)X.seatMenu.value='';
+}
+function seatMenu(X){
+  X.seatMenu?.remove();X.seatMenu=null;
+  const chairs=X.G.world.userData.chairs;if(!chairs)return;
+  const menu=document.createElement('select');menu.className='seat-menu';menu.setAttribute('aria-label','좌석 구역 확대 · 추정 좌석 수');
+  const blocks=chairs.blocks.slice().sort((a,b)=>a.label.localeCompare(b.label));
+  const total=blocks.reduce((n,b)=>n+b.mesh.count,0);
+  menu.add(new Option('전체 '+total.toLocaleString('ko-KR')+'석',''));
+  for(const b of blocks)menu.add(new Option(b.label+' · '+b.mesh.count.toLocaleString('ko-KR')+'석',b.label));
+  menu.onchange=()=>{
+    const block=blocks.find(b=>b.label===menu.value);
+    if(block)Object.assign(X.th,{tx:block.x+2.8,tz:block.z-1.8,theta:.30,phi:1.02,dist:13});
+    else resetOrbit(X);
+    dirty3(X);
+  };
+  X.stage.append(menu);X.seatMenu=menu;
 }
 function build3D(X=PV){
   const pl=planOf(X);if(!pl||!window.THREE)return;
@@ -719,6 +739,7 @@ function build3D(X=PV){
     for(const z of (pl.gen==='hall'?[]:r.zones||[]))if(z[1]>0){const lg=new T.BufferGeometry();lg.setAttribute('position',new T.Float32BufferAttribute([-w/2,.1,z[1]-d/2,w/2,.1,z[1]-d/2],3));G.world.add(new T.Line(lg,new T.LineBasicMaterial({color:0xdc2626})));}
   }
   if(pl.gen!=='hall'){const span=Math.ceil(Math.max(r.w,r.h)*1.4/10)*10,gh=new T.GridHelper(span,span/10,0x64748b,0x94a3b8);gh.position.y=.06;gh.material.transparent=true;gh.material.opacity=.3;G.world.add(gh);}
+  seatMenu(X);
   X.buildFor=ikey(pl)+(pl.real?'r':'');
   if(X.orbitFor!==X.buildFor){X.orbitFor=X.buildFor;resetOrbit(X);}
   shapes3D(pinsOf(X),pl,X);project3D(X);dirty3(X);
@@ -786,7 +807,7 @@ function member3D(p,pl,ps,op){
 }
 function dirty3(X=PV){if(X.raf||!X.G)return;X.raf=requestAnimationFrame(()=>{X.raf=0;draw3(X);});}
 function updCam(X=PV){const t=X.th,c=X.G.cam;c.position.set(t.tx+t.dist*Math.sin(t.phi)*Math.sin(t.theta),t.dist*Math.cos(t.phi),t.tz+t.dist*Math.sin(t.phi)*Math.cos(t.theta));c.lookAt(t.tx,0,t.tz);c.updateMatrixWorld();}
-function draw3(X=PV){if(!X.G||X.mode!=='3d')return;const f=figScale(X);for(const o of X.G.shapes.children)if(o.userData.fig)o.scale.setScalar(f);updCam(X);X.G.R.render(X.G.scene,X.G.cam);project3D(X);}
+function draw3(X=PV){if(!X.G||X.mode!=='3d')return;const f=figScale(X);for(const o of X.G.shapes.children)if(o.userData.fig)o.scale.setScalar(f);updCam(X);X.G.world.userData.chairs?.update(X.G.cam,X.stage.clientHeight);X.G.R.render(X.G.scene,X.G.cam);project3D(X);}
 function project3D(X=PV){
   if(!X.G||X.mode!=='3d')return;const pl=planOf(X);if(!pl)return;
   const T=THREE,r=X.stage.getBoundingClientRect(),v=new T.Vector3(),ps=pinsOf(X);X.G.cam.updateMatrixWorld();
@@ -819,7 +840,7 @@ function disposeCV(){cvTok++;for(const X of CVS){try{if(X.ro)X.ro.disconnect();i
 function bindOrbit(X){
   const el=X.stage,Pm=new Map();let last=null;
   const snap=()=>{if(Pm.size<2)return null;const [a,b]=[...Pm.values()];return {d:Math.hypot(a.x-b.x,a.y-b.y),mx:(a.x+b.x)/2,my:(a.y+b.y)/2};};
-  el.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom'))return;try{el.setPointerCapture(e.pointerId);}catch(_){}Pm.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});last=snap();});
+  el.addEventListener('pointerdown',e=>{if(e.target.closest('.zoom,.seat-menu'))return;try{el.setPointerCapture(e.pointerId);}catch(_){}Pm.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button,sh:e.shiftKey});last=snap();});
   el.addEventListener('pointermove',e=>{const p=Pm.get(e.pointerId);if(!p)return;const ox=p.x,oy=p.y;p.x=e.clientX;p.y=e.clientY;
     if(Pm.size===1)orbit(p.x-ox,p.y-oy,p.b===2||p.sh,X);
     else if(Pm.size===2){const c=snap();if(last){X.th.dist=clamp(X.th.dist*last.d/c.d,10,600);pan3(c.mx-last.mx,c.my-last.my,X);dirty3(X);}last=c;}});
