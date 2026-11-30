@@ -49,21 +49,35 @@ const overlap=(a,b)=>!a||!b||a===b;
 const inPart=(p,part)=>!part||!p||p===part;
 const KINDS=['콜','셋업','리허설','본행사','식사','철수'];
 const STAT={ok:'준비',check:'점검',miss:'부족'};
-const TABS=[{k:'call',n:'콜시트',i:'call'},{k:'sched',n:'일정',i:'sched'},{k:'crew',n:'크루',i:'crew'},{k:'teams',n:'팀',i:'mic'},{k:'gear',n:'장비',i:'gear'},{k:'cams',n:'카메라',i:'cams'},{k:'plot',n:'플랏',i:'plot'}];
+const TABS=[{k:'desk',n:'감독 데스크',i:'fov'},{k:'call',n:'콜시트',i:'call'},{k:'sched',n:'큐시트',i:'sched'},{k:'crew',n:'크루',i:'crew'},{k:'teams',n:'팀',i:'mic'},{k:'gear',n:'장비',i:'gear'},{k:'cams',n:'카메라',i:'cams'},{k:'plot',n:'플랏',i:'plot'}];
 const DAYN=[1,2,3];
 
 /* ═══ 데이터 ═══ */
-const KEY='isaiah61.doc.v1',UIK='isaiah61.doc.ui';
-const COLS=['crew','gear','sched','cams','plans','pins','days','teams','tmem'];
+const hash=new URLSearchParams(location.hash.slice(1));
+const room=hash.get('room')||'', viewing=hash.has('team');
+const fieldId=new URLSearchParams(location.search).get('field')||'';
+const sharedField=/^[a-f0-9]{48}$/.test(fieldId)?fieldId:'';
+const fieldURL=id=>new URL(id?'?field='+id:'./',location.href).href.split('#')[0];
+const savedFields=()=>{try{return JSON.parse(localStorage.getItem('isaiah61.fields')||'[]');}catch{return [];}};
+
+const registry=()=>{try{return JSON.parse(localStorage.getItem('isaiah61.rooms')||'[]');}catch{return [];}};
+const access=registry().find(r=>r.id===room);
+const editorKey=!viewing&&/^[a-f0-9]{64}$/.test(hash.get('edit')||'')?hash.get('edit'):'';
+const owner=!!room&&!viewing&&!editorKey&&!!access?.key;
+let viewer=!!room&&(viewing||(!owner&&!editorKey));
+const roomCache='isaiah61.room.'+(room||'sample')+(viewer?'.team':'');
+
+const KEY=room?roomCache:'isaiah61.doc.v1'+(sharedField?'.'+sharedField:''),UIK=room?roomCache+'.ui':'isaiah61.doc.ui'+(sharedField?'.'+sharedField:'');
+const COLS=['crew','gear','sched','cams','plans','pins','days','teams','tmem','songs','sources','assets'];
 const fresh=()=>({schema:2,proj:{title:'ISAIAH 61',sub:'Solidoegloria',date1:'2027-01-26',u:0},crew:[],gear:[],sched:[],cams:[],plans:[],pins:[],days:[],teams:[],tmem:[],del:{}});
 let S=null;
-try{S=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+try{if(!room)S=JSON.parse(localStorage.getItem(KEY));}catch(e){}
 if(!S||S.schema!==2)S=fresh();
 for(const c of COLS)S[c]=S[c]||[];S.del=S.del||{};S.proj=S.proj||fresh().proj;
 if(!S.proj.date1){S.proj.date1='2027-01-26';S.proj.u=now();}
-let V={tab:'call',day:1,part:'',plan:null,lastCat:'카메라',cs3:false};
+let V={tab:'desk',day:1,part:'',plan:null,lastCat:'카메라',cs3:false};
 try{Object.assign(V,JSON.parse(localStorage.getItem(UIK))||{});}catch(e){}
-V.sel=null;V.armed=null;V.filter='';
+V.tab='desk';V.sel=null;V.armed=null;V.filter='';
 const saveUI=()=>{try{localStorage.setItem(UIK,JSON.stringify({tab:V.tab,day:V.day,part:V.part,plan:V.plan,lastCat:V.lastCat,cs3:V.cs3}));}catch(e){}};
 const dayRec=n=>{let d=S.days.find(x=>x.n===n);if(!d){d={id:'day'+n,n,loc:'',general:'',weather:'',safety:'',notes:'',u:0};S.days.push(d);}return d;};
 const crewOf=id=>byId(S.crew,id);
@@ -116,15 +130,15 @@ function pinsFor(day,part,planId){
 /* ═══ 저장 · 동기화 ═══ */
 const SB={url:'https://mgvqhrdhshpuamihfvnp.supabase.co',
   anon:'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ndnFocmRoc2hwdWFtaWhmdm5wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg2MTE4NjQsImV4cCI6MjEwNDE4Nzg2NH0.fjDJuG-47YHU63lydUSZGAGg3FQ-DLGLp9ufnJ4SN30',
-  table:'carescript',row:'isaiah61-doc'};
+  table:'carescript',row:sharedField?'isaiah61-field-'+sharedField:'isaiah61-doc'};
 let DB=null,pushT=0,drag=null,pendR=false;
-const setSt=s=>{const d=$('#dot');if(d)d.className='dot '+s;};
-const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}};
+const setSt=s=>{const el=$('#status');if(el)el.textContent=({ok:'공동 편집 · 동기화됨',wait:'동기화 중',err:'연결 끊김 · 기기 저장'})[s]||'기기 저장';};
+const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(room?{doc:S,revision,pending,base:baseDoc}:S));}catch(e){}};
 /* 실행 취소 이력: 저장 시점마다 전체 스냅샷(도면 이미지는 별도라 작음) */
 const H={u:[],r:[],c:''};
 const snap=()=>JSON.stringify(S);
 function histPush(){const j=snap();if(j===H.c)return;if(H.c){H.u.push(H.c);if(H.u.length>100)H.u.shift();}H.r=[];H.c=j;}
-function save(){histPush();persist();clearTimeout(pushT);setSt(DB?'wait':'');pushT=setTimeout(push,700);}
+function save(){if(viewer)return;histPush();if(room){queueRoomSave();return;}persist();clearTimeout(pushT);setSt(DB?'wait':'');pushT=setTimeout(push,700);}
 const touch=it=>{it.u=now();return it;};
 function mergeIn(rem){
   if(!rem||rem.schema!==2)return false;
@@ -138,41 +152,55 @@ function mergeIn(rem){
   const ch=JSON.stringify(S)!==before;if(ch){H.u=[];H.r=[];H.c=snap();}
   return ch;
 }
-async function push(){
-  if(!DB)return;
-  try{
-    setSt('wait');
-    const r=await DB.from(SB.table).select('content,rev').eq('id',SB.row).maybeSingle();
-    if(r.error)throw r.error;
-    if(r.data&&mergeIn(r.data.content)){persist();render();}
-    const u=await DB.from(SB.table).upsert({id:SB.row,content:S,rev:((r.data&&r.data.rev)||0)+1,updated_at:new Date().toISOString()});
-    if(u.error)throw u.error;
-    setSt('ok');
-  }catch(e){console.warn('[i61] push',e);setSt('err');}
+let sharedBase=null,sharedBusy=false,redrawPending=false;
+function applyShared(doc){
+  if(!sharedBase){
+    const changed=mergeIn(doc);sharedBase=structuredClone(doc);return changed;
+  }
+  const merged=CueSync.merge(sharedBase,S,doc).doc;
+  sharedBase=structuredClone(doc);
+  if(JSON.stringify(merged)===snap())return false;
+  S=merged;for(const col of COLS)S[col]||=[];unifyTerms();resetHistory();return true;
 }
-async function pull(){
-  if(!DB)return;
+async function syncShared(){
+  if(!DB||sharedBusy)return;
+  sharedBusy=true;
   try{
-    const r=await DB.from(SB.table).select('content').eq('id',SB.row).maybeSingle();
-    if(r.error)throw r.error;
-    if(!r.data){push();return;}
-    if(mergeIn(r.data.content)){persist();render();}
-    setSt('ok');
-  }catch(e){console.warn('[i61] pull',e);setSt('err');}
+    // 저장 직전의 서버 버전에만 쓴다. 다른 팀원이 먼저 저장하면 새 버전과 다시 병합한다.
+    for(let n=0;n<4;n++){
+      const read=await DB.from(SB.table).select('content,rev').eq('id',SB.row).maybeSingle();
+      if(read.error)throw read.error;
+      if(sharedField&&!read.data){statusLabel('등록된 현장을 찾을 수 없습니다.');break;}
+      if(read.data&&applyShared(read.data.content)){persist();redrawPending=true;}
+      const snapshot=structuredClone(S),body=JSON.stringify(snapshot);
+      if(read.data&&body===JSON.stringify(read.data.content)){setSt('ok');break;}
+      const row={content:snapshot,rev:(read.data?.rev||0)+1,updated_at:new Date().toISOString()};
+      const write=read.data
+        ?await DB.from(SB.table).update(row).eq('id',SB.row).eq('rev',read.data.rev).select('rev').maybeSingle()
+        :await DB.from(SB.table).insert({...row,id:SB.row}).select('rev').maybeSingle();
+      if(write.error&&write.error.code!=='23505')throw write.error;
+      if(!write.data)continue;
+      sharedBase=snapshot;setSt('ok');
+      if(body===snap())break;
+    }
+    if(redrawPending&&!busyEditing()){redrawPending=false;render();}
+  }catch(e){setSt('err');console.warn('[i61] sync',e);}finally{sharedBusy=false;}
 }
+const push=syncShared,pull=syncShared;
 function initSync(){
+  if(room){setInterval(pollRoom,2200);addEventListener('online',pollRoom);return;}
   if(/[?&]solo/.test(location.search)||!(window.supabase&&window.supabase.createClient)){setSt('');return;}
   DB=window.supabase.createClient(SB.url,SB.anon,{auth:{persistSession:false}});
   setSt('wait');
-  pull().then(()=>{push();DB.channel('i61doc').on('postgres_changes',{event:'*',schema:'public',table:SB.table,filter:'id=eq.'+SB.row},()=>pull()).subscribe();});
-  addEventListener('online',push);
+  pull().then(()=>{DB.channel('i61doc-'+SB.row).on('postgres_changes',{event:'*',schema:'public',table:SB.table,filter:'id=eq.'+SB.row},()=>pull()).subscribe();});
+  setInterval(()=>{if(!document.hidden)void pull();},3500);addEventListener('online',push);
 }
 
 /* 스냅샷 복원: 지워진 건 삭제 표시, 되살린/바뀐 건 새 시각을 줘서 동기화에서도 이기게 한다 */
 function restore(j){
   const T=JSON.parse(j),strip=o=>JSON.stringify({...o,u:0});
   for(const c of COLS){
-    const cur=new Map(S[c].map(x=>[x.id,x])),out=[];
+    T[c]||=[];const cur=new Map(S[c].map(x=>[x.id,x])),out=[];
     for(const id of cur.keys())if(!T[c].some(x=>x.id===id))S.del[id]=now();
     for(const it of T[c]){const o=cur.get(it.id);if(o&&strip(o)===strip(it)){out.push(o);continue;}it.u=now();delete S.del[it.id];out.push(it);}
     S[c]=out;
@@ -185,13 +213,15 @@ function undoRedo(redo){
   const from=redo?H.r:H.u,to=redo?H.u:H.r;
   if(!from.length){toast(redo?'다시 실행할 게 없어요':'취소할 게 없어요');return;}
   to.push(H.c);restore(from.pop());H.c=snap();
-  V.sel=null;V.armed=null;persist();clearTimeout(pushT);setSt(DB?'wait':'');pushT=setTimeout(push,700);
+  V.sel=null;V.armed=null;if(room)queueRoomSave();else{persist();clearTimeout(pushT);setSt(DB?'wait':'');pushT=setTimeout(push,700);}
   render();toast(redo?'다시 실행':'실행 취소');
 }
 
 /* CRUD */
 function add(col,o){const it=touch({...o,id:uid()});S[col].push(it);save();return it;}
 function remove(col,id){
+  if(col==='sched'){for(const song of S.songs.filter(o=>o.segment===id))S.del[song.id]=now();S.songs=S.songs.filter(o=>o.segment!==id);}
+
   S[col]=S[col].filter(x=>x.id!==id);S.del[id]=now();
   const kill=f=>{for(const p of S.pins.filter(f))S.del[p.id]=now();S.pins=S.pins.filter(p=>!f(p));};
   if(col==='crew'){kill(p=>p.kind==='crew'&&p.ref===id);for(const c of S.cams)if(c.op===id){c.op='';touch(c);}for(const g of S.gear)if(g.owner===id){g.owner='';touch(g);}}
@@ -214,6 +244,7 @@ function imgOf(pl){
   return imgK(ikey(pl));
 }
 function imgK(k){
+  const asset=S.assets?.find(a=>a.id===k);if(asset||room)return asset?.data||null;
   if(IMG[k])return IMG[k];
   if(!PEND[k]){PEND[k]=(async()=>{
     let d=await idb.get(k);
@@ -224,6 +255,7 @@ function imgK(k){
 }
 const putImg=(pl,data)=>putK(ikey(pl),data);
 async function putK(k,data){
+  if(room){S.assets=(S.assets||[]).filter(a=>a.id!==k);S.assets.push({id:k,data,u:now()});return;}
   IMG[k]=data;await idb.set(k,data);
   if(DB){try{await DB.from(SB.table).upsert({id:SB.row+'-img-'+k,content:{d:data},rev:1,updated_at:new Date().toISOString()});}catch(e){console.warn(e);}}
 }
@@ -247,13 +279,13 @@ function applyTheme(t){
   try{if(t)localStorage.setItem(THEME_KEY,t);else localStorage.removeItem(THEME_KEY);}catch(e){}
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=effDark()?'#07080a':'#f3f4f6';
 }
-mq.addEventListener&&mq.addEventListener('change',()=>{applyTheme(document.documentElement.dataset.theme||'');render();});
+mq.addEventListener&&mq.addEventListener('change',()=>{applyTheme(localStorage.getItem(THEME_KEY)||'dark');render();});
 
 /* ═══ 모달 · 토스트 ═══ */
 
 function modal(inner){
   const o=document.createElement('div');o.className='ov';o.innerHTML=`<div class="box">${inner}</div>`;document.body.append(o);
-  const kd=e=>{if(e.key==='Escape')close();};
+  const kd=e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]'))close();};
   const close=()=>{o.remove();document.removeEventListener('keydown',kd);};
   document.addEventListener('keydown',kd);
   o.addEventListener('pointerdown',e=>{if(e.target===o)close();});
@@ -277,14 +309,14 @@ const crewOpts=n=>[['','—'],...working(n).map(c=>[c.id,c.name||'(이름 없음
 function vCall(){
   const n=V.day,d=dayRec(n),ses=S.sched.filter(s=>s.day===n&&(!V.part||partOfTime(s.start)===V.part)).sort(byStart),crew=working(n),cams=camsFor(n,V.part),absent=S.crew.filter(c=>!crew.includes(c));
   return `<div class="doc">
-  <div class="dh"><div><h1>CALL SHEET</h1><div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)} · ${VENUE}</div></div><div class="r"><b>DAY ${n} / 3${V.part?' · '+V.part:''}</b>${esc(dateStr(n))}</div></div>
+  <div class="dh"><div><h1>CALL SHEET</h1><div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)} · ${esc(S.proj.venue||VENUE)} ${hallLink()}</div></div><div class="r"><b>DAY ${n} / 3${V.part?' · '+V.part:''}</b>${esc(dateStr(n))}</div></div>
   <div class="clock"><b id="clk">${clockText()}</b></div>
   <div class="cnts"><div class="cn"><span>총원</span><b>${S.crew.length}</b></div><div class="cn ok"><span>현재원</span><b>${crew.length}</b></div><div class="cn ${absent.length?'bad':''}"><span>불참</span><b>${absent.length}</b>${absent.length?`<small>${esc(absent.slice(0,6).map(c=>c.name||'이름 없음').join(', '))}${absent.length>6?' 외 '+(absent.length-6)+'명':''}</small>`:''}</div></div>
   <div class="sec">일정</div>
   ${ses.length?`<div class="tw"><table class="t t-ro"><thead><tr><th>시간</th><th>구분</th><th>항목</th><th>팀</th><th>장소</th><th>담당</th><th>비고</th></tr></thead><tbody>${ses.map(s=>`<tr><td class="ro" data-l="시간" style="white-space:nowrap;font-variant-numeric:tabular-nums">${esc(s.start)}${s.end?'–'+esc(s.end):''}</td><td class="ro" data-l="구분">${esc(s.kind)}</td><td class="ro" data-l="항목"><b>${esc(s.title)}</b></td><td class="ro" data-l="팀">${esc((byId(S.teams,s.team)||{}).name||'')}</td><td class="ro" data-l="장소">${esc(s.place)}</td><td class="ro" data-l="담당">${esc(s.who)}</td><td class="ro" data-l="비고">${esc(s.note)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">일정 탭에서 입력</div>`}
   <div class="sec">카메라 · ${cams.length}대</div>
   ${cams.length?`<div class="tw"><table class="t t-ro"><thead><tr><th>CAM</th>${V.part?'':'<th>파트</th>'}<th>담당</th><th>포지션</th><th>장비</th><th>샷</th><th>비고</th></tr></thead><tbody>${cams.map(c=>`<tr><td class="ro" data-l="CAM"><b>${esc(c.no)}</b></td>${V.part?'':`<td class="ro" data-l="파트">${esc(c.part||'공통')}</td>`}<td class="ro" data-l="담당">${esc((opOf(c)||{}).name||'')}</td><td class="ro" data-l="포지션">${esc(rigTxt(c))}</td><td class="ro" data-l="장비">${esc(gearNames(c).join(', '))}</td><td class="ro" data-l="샷">${esc(c.shot)}</td><td class="ro" data-l="비고">${esc(c.note)}</td></tr>`).join('')}</tbody></table></div>`:`<div class="empty">카메라 탭에서 입력</div>`}
-  ${miniPlots(n)}
+  ${songList(false)}${miniPlots(n)}
   <div class="sec">공지</div><div class="kv"><label class="wide"><textarea rows="4" data-c="days" data-id="${d.id}" data-k="notes">${esc(d.notes)}</textarea></label></div>
   </div>`;
 }
@@ -307,15 +339,15 @@ function vSched(){
   let rows='';
   if(V.part)rows=all.filter(s=>partOfTime(s.start)===V.part).map(row).join('');
   else rows=[...PARTS,''].map(g=>{const l=all.filter(s=>partOfTime(s.start)===g);return l.length?`<tr class="grp"><td colspan="9"><div class="gc">${g||'시간 미정'} · ${l.length}</div></td></tr>`+l.map(row).join(''):'';}).join('');
-  return `<div class="doc"><div class="dh"><div><h1>RUN OF SHOW</h1><div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)}</div></div><div class="r"><b>DAY ${n} / 3${V.part?' · '+V.part:''}</b>${esc(dateStr(n))}</div></div>
-  ${teamStrip()}
+  return `<div class="doc"><div class="dh"><div><h1>RUN OF SHOW</h1><div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)} ${hallLink()}</div></div><div class="r"><b>DAY ${n} / 3${V.part?' · '+V.part:''}</b>${esc(dateStr(n))}</div></div>
+  ${teamStrip()}${programView(all)}${songList()}${sourcePanel()}
   <div class="tw"><table class="t t-sched" style="min-width:940px"><thead><tr><th>시작</th><th>끝</th><th>구분</th><th>항목</th><th>팀</th><th>장소</th><th>담당</th><th>비고</th><th class="noprint"></th></tr></thead><tbody>${rows||`<tr><td colspan="9" class="empty">행 추가로 시작</td></tr>`}</tbody></table></div>
   <div class="addrow noprint"><button class="ib" data-add="sched">${ic('plus',16)}행 추가</button></div></div>`;
 }
 
 /* ═══ 크루 ═══ */
 function vCrew(){
-  const rows=S.crew.map((c,i)=>`<tr><td class="idx">${i+1}</td><td style="min-width:120px">${inp('crew',c,'name',{ph:'이름'})}</td><td style="min-width:130px">${inp('crew',c,'phone',{t:'tel',ph:'010-'})}</td><td style="min-width:170px">${inp('crew',c,'wear',{ph:'장비'})}</td>${DAYN.map(n=>{const on=(c.days||[]).includes(n);return `<td class="ck" data-l="${dayLabel(n)}"><button class="cb ${on?'on':''}" data-tg="crew" data-id="${c.id}" data-d="${n}" aria-label="${dayLabel(n)}">${on?'✓':''}</button></td>`;}).join('')}<td style="min-width:140px">${inp('crew',c,'note',{ph:'비고'})}</td>${xb('crew',c.id)}</tr>`).join('');
+  const rows=S.crew.map((c,i)=>`<tr><td class="idx">${i+1}</td><td style="min-width:120px">${inp('crew',c,'name',{ph:'이름'})}${assignedLocations(camsFor(V.day,'').filter(cam=>cam.op===c.id))}</td><td style="min-width:130px">${inp('crew',c,'phone',{t:'tel',ph:'010-'})}</td><td style="min-width:170px">${inp('crew',c,'wear',{ph:'장비'})}</td>${DAYN.map(n=>{const on=(c.days||[]).includes(n);return `<td class="ck" data-l="${dayLabel(n)}"><button class="cb ${on?'on':''}" data-tg="crew" data-id="${c.id}" data-d="${n}" aria-label="${dayLabel(n)}">${on?'✓':''}</button></td>`;}).join('')}<td style="min-width:140px">${inp('crew',c,'note',{ph:'비고'})}</td>${xb('crew',c.id)}</tr>`).join('');
   return `<div class="doc"><div class="dh"><div><h1>CREW LIST</h1><div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)}</div></div><div class="r"><b>${S.crew.length}명</b>${DAYN.map(n=>`${dayLabel(n)} ${working(n).length}명`).join(' · ')}</div></div>
   <div class="tw"><table class="t t-crew" style="min-width:780px"><thead><tr><th>#</th><th>이름</th><th>번호</th><th>장비</th>${DAYN.map(n=>`<th class="ck">${dayLabel(n)}</th>`).join('')}<th>비고</th><th class="noprint"></th></tr></thead><tbody>${rows||`<tr><td colspan="9" class="empty">크루 추가로 시작</td></tr>`}</tbody></table></div>
   <div class="addrow noprint"><button class="ib" data-add="crew">${ic('plus',16)}크루 추가</button></div></div>`;
@@ -334,6 +366,7 @@ const teamSes=n=>S.sched.filter(s=>s.day===n&&byId(S.teams,s.team)&&(!V.part||pa
 function stageTeam(){
   if(V.team==='-')return null;
   const f=V.team&&byId(S.teams,V.team);if(f)return f;
+  const current=byId(S.sched,dayRec(V.day).cue),team=current&&byId(S.teams,current.team);if(team)return team;
   const l=teamSes(V.day);if(!l.length)return null;let s=l[0];
   if(todayN()===V.day){const hm=hhmm();s=l.find(x=>x.start<=hm&&hm<(x.end||'99'))||l.find(x=>x.start>hm)||l[l.length-1];}
   return byId(S.teams,s.team);
@@ -352,7 +385,7 @@ function vTeams(){
     <div class="tw"><table class="t t-tm"><thead><tr><th>사진</th><th>색</th><th>파트</th><th>이름</th><th class="noprint"></th></tr></thead><tbody>${rows||`<tr><td colspan="5" class="empty">인원 추가로 시작</td></tr>`}</tbody></table></div>
     <div class="addrow noprint"><button class="ib" data-add="tmem" data-team="${t.id}">${ic('plus',16)}인원 추가</button><span class="sp" style="flex:1"></span><button class="ib on" data-mk="${t.id}">${ic('check',16)}${t.done?'무대에 다시 배치':'팀 생성'}</button></div>
     ${used.length?`<div class="tuse">큐시트 · ${esc(used.join(' / '))}</div>`:''}</div>`;};
-  return `<div class="doc"><div class="dh"><div><h1>TEAMS</h1><div style="color:var(--soft);font-weight:600">무대 팀 · 파트별 인원</div></div><div class="r"><b>${S.teams.length}팀</b>${S.tmem.length}명</div></div>
+  return `<div class="doc"><div class="dh"><div><h1>TEAMS</h1><div style="color:var(--soft);font-weight:600">무대 팀 · 파트별 인원 ${hallLink('무대','찬양팀')}</div></div><div class="r"><b>${S.teams.length}팀</b>${S.tmem.length}명</div></div>
   ${S.teams.map(card).join('')||'<div class="empty">새 팀으로 시작 · 일정 탭에서 세션마다 팀을 고르면 콜시트와 플랏 무대에 뜹니다</div>'}
   <div class="addrow noprint"><button class="ib" data-add="teams">${ic('plus',16)}새 팀</button></div></div>`;
 }
@@ -392,7 +425,7 @@ function vGear(){
 const msel=(kind,c,names)=>`<button class="msel" data-ms="${kind}" data-id="${c.id}">${names.length?names.map(x=>`<span class="mc">${esc(x)}</span>`).join(''):'<span class="ph">선택</span>'}</button>`;
 function vCams(){
   const n=V.day,list=camsFor(n,V.part);
-  const rows=list.map(c=>`<tr><td style="width:64px" class="num">${inp('cams',c,'no',{t:'number',re:1})}</td><td style="width:92px">${sel('cams',c,'part',[['','공통'],...PARTS],{re:1})}</td><td style="min-width:150px">${sel('cams',c,'op',crewOpts(n))}</td><td style="min-width:150px">${msel('rigs',c,rigsOf(c))}</td><td style="min-width:220px">${msel('gear',c,gearNames(c))}</td><td style="width:100px">${sel('cams',c,'shot',SHOTS.map(s=>[s,s||'—']))}</td><td style="min-width:130px">${inp('cams',c,'note',{ph:'비고'})}</td>${xb('cams',c.id)}</tr>`).join('');
+  const rows=list.map(c=>`<tr><td style="width:64px" class="num">${inp('cams',c,'no',{t:'number',re:1})}${cameraLink(c)}</td><td style="width:92px">${sel('cams',c,'part',[['','공통'],...PARTS],{re:1})}</td><td style="min-width:150px">${sel('cams',c,'op',crewOpts(n))}</td><td style="min-width:150px">${msel('rigs',c,rigsOf(c))}</td><td style="min-width:220px">${msel('gear',c,gearNames(c))}</td><td style="width:100px">${sel('cams',c,'shot',SHOTS.map(s=>[s,s||'—']))}</td><td style="min-width:130px">${inp('cams',c,'note',{ph:'비고'})}</td>${xb('cams',c.id)}</tr>`).join('');
   return `<div class="doc"><div class="dh"><div><h1>CAMERA LIST</h1><div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)}</div></div><div class="r"><b>${dayLabel(n)} · DAY ${n} / 3${V.part?' · '+V.part:''}</b>${list.length}명</div></div>
   <div class="tw"><table class="t t-cams" style="min-width:840px"><thead><tr><th>CAM</th><th>파트</th><th>담당</th><th>포지션</th><th>장비</th><th>샷</th><th>비고</th><th class="noprint"></th></tr></thead><tbody>${rows||`<tr><td colspan="8" class="empty">카메라 추가로 시작</td></tr>`}</tbody></table></div>
   <div class="addrow noprint"><button class="ib" data-add="cams">${ic('plus',16)}카메라 추가</button>${V.part&&PARTS.indexOf(V.part)>0?`<button class="ib" data-copypart="cams">${ic('copy',16)}${PARTS[PARTS.indexOf(V.part)-1]} → ${V.part} 복사</button>`:''}${n>1?`<button class="ib" data-copyday="cams">${ic('copy',16)}${n-1}일 → ${n}일 복사</button>`:''}</div></div>`;
@@ -466,7 +499,7 @@ function ensureKintex(){
 }
 
 function coneGeo(p,pl){
-  const cam=byId(S.cams,p.ref),rig=rig0(cam),a=(p.rot||0)*Math.PI/180,f=(p.fov==null?RIGF[rig]:p.fov)*Math.PI/360,R=(p.rng==null?.22:p.rng)*pl.w,px=p.x*pl.w,py=p.y*pl.h,pts=[[px,py]];
+  const cam=byId(S.cams,p.ref),rig=rig0(cam),a=(p.rot||0)*Math.PI/180,f=cameraFov(p)*Math.PI/360,R=(p.rng==null?.22:p.rng)*pl.w,px=p.x*pl.w,py=p.y*pl.h,pts=[[px,py]];
   for(let k=0;k<=12;k++){const g=a-f+2*f*k/12;pts.push([px+Math.sin(g)*R,py-Math.cos(g)*R]);}
   return pts;
 }
@@ -759,7 +792,7 @@ function shapes3D(ps,pl,X=PV){
     const rig=rig0(cam),col=new T.Color(RIGC[rig]),h=RIGH[rig]||1.5;
     const pg=new T.CylinderGeometry(.08,.08,h,8);pg.translate(0,h/2,0);put(pg,col);
     put(new T.BoxGeometry(.6,.45,.8),col,1,h,-a);
-    const f=(p.fov==null?RIGF[rig]:p.fov)*Math.PI/360,R=(p.rng==null?.22:p.rng)*fw,coneY=pl.gen==='hall'?Math.max(base,1.2)+.04:.12,pos=[mx,coneY,mz],idx=[];
+    const f=cameraFov(p)*Math.PI/360,R=(p.rng==null?.22:p.rng)*fw,coneY=pl.gen==='hall'?Math.max(base,1.2)+.04:.12,pos=[mx,coneY,mz],idx=[];
     for(let k=0;k<=12;k++){const g=a-f+2*f*k/12;pos.push(mx+Math.sin(g)*R,coneY,mz-Math.cos(g)*R);}
     for(let i=1;i<=12;i++)idx.push(0,i,i+1);
     const geom=new T.BufferGeometry();geom.setAttribute('position',new T.Float32BufferAttribute(pos,3));geom.setIndex(idx);
@@ -807,7 +840,7 @@ function member3D(p,pl,ps,op){
 }
 function dirty3(X=PV){if(X.raf||!X.G)return;X.raf=requestAnimationFrame(()=>{X.raf=0;draw3(X);});}
 function updCam(X=PV){const t=X.th,c=X.G.cam;c.position.set(t.tx+t.dist*Math.sin(t.phi)*Math.sin(t.theta),t.dist*Math.cos(t.phi),t.tz+t.dist*Math.sin(t.phi)*Math.cos(t.theta));c.lookAt(t.tx,0,t.tz);c.updateMatrixWorld();}
-function draw3(X=PV){if(!X.G||X.mode!=='3d')return;const f=figScale(X);for(const o of X.G.shapes.children)if(o.userData.fig)o.scale.setScalar(f);updCam(X);X.G.world.userData.chairs?.update(X.G.cam,X.stage.clientHeight);X.G.R.render(X.G.scene,X.G.cam);project3D(X);}
+function draw3(X=PV){if(!X.G||X.mode!=='3d')return;const f=X.afterDraw?1:figScale(X);for(const o of X.G.shapes.children)if(o.userData.fig)o.scale.setScalar(f);updCam(X);X.G.world.userData.chairs?.update(X.G.cam,X.stage.clientHeight);X.G.R.render(X.G.scene,X.G.cam);project3D(X);X.afterDraw?.();}
 function project3D(X=PV){
   if(!X.G||X.mode!=='3d')return;const pl=planOf(X);if(!pl)return;
   const T=THREE,r=X.stage.getBoundingClientRect(),v=new T.Vector3(),ps=pinsOf(X);X.G.cam.updateMatrixWorld();
@@ -896,8 +929,9 @@ function editPlan(){
 const zone=p=>(p.y<.34?'상단':p.y<.67?'중단':'하단')+'-'+(p.x<.34?'좌':p.x<.67?'중앙':'우');
 function textOf(tab){
   const n=V.day,L=[],head=t=>{L.push(`${S.proj.title} · ${S.proj.sub} — ${t}`);};
+  if(tab==='desk'){const {cue,next,day}=liveInfo();head('감독 데스크 · DAY '+n);L.push('현재 큐 · '+(cue?.title||'시작 대기'),'다음 큐 · '+(next?.title||'없음'),...recentDeskCalls(day).map(l=>l.time+' '+l.type+' '+l.text));}
   if(tab==='call'){const d=dayRec(n);head(`CALL SHEET  DAY ${n}/3${V.part?' '+V.part:''}  ${dateStr(n)}`);
-    {const wk=working(n),ab=S.crew.filter(c=>!wk.includes(c));L.push(`장소: ${VENUE}`);L.push(`총원 ${S.crew.length} · 현재원 ${wk.length} · 불참 ${ab.length}${ab.length?' ('+ab.map(c=>c.name||'이름 없음').join(', ')+')':''}`);}
+    {const wk=working(n),ab=S.crew.filter(c=>!wk.includes(c));L.push(`장소: ${esc(S.proj.venue||VENUE)}`);L.push(`총원 ${S.crew.length} · 현재원 ${wk.length} · 불참 ${ab.length}${ab.length?' ('+ab.map(c=>c.name||'이름 없음').join(', ')+')':''}`);}
     const ses=S.sched.filter(s=>s.day===n&&(!V.part||partOfTime(s.start)===V.part)).sort(byStart);if(ses.length){L.push('','[일정]');for(const s of ses){const t=byId(S.teams,s.team);L.push(`${s.start||'--:--'}${s.end?'~'+s.end:''}  [${s.kind}] ${s.title}${t?' <'+(t.name||'팀')+'>':''}${s.place?' @'+s.place:''}${s.who?' / '+s.who:''}${s.note?' ('+s.note+')':''}`);if(t)L.push('    '+teamMem(t.id).map(m=>`${m.part?m.part+' ':''}${m.name}`).join(' · '));}}
     L.push('','[카메라]');for(const c of camsFor(n,V.part))L.push(`  CAM ${c.no}${c.part&&!V.part?' ('+c.part+')':''}  ${(opOf(c)||{}).name||'담당 미정'}  ${rigTxt(c)}${gearNames(c).length?'  ['+gearNames(c).join(', ')+']':''}${c.shot?'  '+c.shot:''}${c.note?' ('+c.note+')':''}`);
     for(const pl of S.plans){const ps=pinsFor(n,V.part,pl.id);if(!ps.length)continue;L.push('',`[카메라 플랏 · ${pl.name}] (${pl.real?'미터 기준':'도면 화면 기준'})`);if(pl.real)L.push(`  기준: 도면 좌상단 0m · 가로 ${pl.real.w}m × 세로 ${pl.real.h}m · 높이 ${pl.real.H}m`);for(const p of ps){if(p.kind==='cam'){const c=byId(S.cams,p.ref);if(c)L.push(`  CAM ${c.no} ${rigTxt(c)}${c.shot?' · '+c.shot:''}  ${opOf(c)?opOf(c).name:'담당 미정'}${gearNames(c).length?'  ['+gearNames(c).join(', ')+']':''}  ${where(p)}`);}else if(p.kind==='area')L.push(`  [구역] ${p.name||'구역'} ${p.w||10}×${p.d||10}m 높이 ${p.h==null?3:p.h}m  ${where(p)}`);else{const c=crewOf(p.ref);if(c)L.push(`  ${c.name}  ${where(p)}`);}}}
@@ -914,17 +948,17 @@ function textOf(tab){
 /* ═══ 설정 · 예시 ═══ */
 function settings(){
   const hasDemo=S.crew.some(c=>String(c.id).startsWith('demo-'));
-  const m=modal(`<h3>설정<button class="ib" data-x>${ic('x',16)}</button></h3>
+  const m=modal(`<h3>현장 설정<button class="ib" data-x>${ic('x',16)}</button></h3>
     <label class="fld"><span>프로젝트</span><input class="in" value="${esc(S.proj.title)}" data-t></label>
     <label class="fld"><span>부제</span><input class="in" value="${esc(S.proj.sub)}" data-s></label>
-    <label class="fld"><span>DAY 1 날짜</span><input class="in" type="date" value="${esc(S.proj.date1||'')}" data-d></label>
+    <label class="fld"><span>행사장</span><input class="in" data-venue value="${esc(S.proj.venue||VENUE)}"></label><label class="fld"><span>DAY 1 날짜</span><input class="in" type="date" value="${esc(S.proj.date1||'')}" data-d></label>
     <div class="btns"><button class="btn g" data-ex>${ic('dl',18)}백업</button><button class="btn g" data-im>${ic('ul',18)}복원</button><button class="btn g" data-sync>${ic('rot',18)}동기화</button></div>
     <div class="btns"><button class="btn g" data-demo>${ic('wand',18)}예시 불러오기</button>${hasDemo?`<button class="btn d" data-undemo>${ic('trash',18)}예시 삭제</button>`:''}</div>
     <div class="btns"><button class="btn" data-ok>${ic('check',18)}저장</button></div>`);
-  $('[data-ok]',m.box).onclick=()=>{S.proj.title=$('[data-t]',m.box).value.trim()||'ISAIAH 61';S.proj.sub=$('[data-s]',m.box).value.trim();S.proj.date1=$('[data-d]',m.box).value;S.proj.u=now();const t=todayN();if(t)V.day=t;m.close();save();render();};
+  $('[data-ok]',m.box).onclick=()=>{S.proj.venue=$('[data-venue]',m.box).value.trim()||VENUE;S.proj.title=$('[data-t]',m.box).value.trim()||'ISAIAH 61';S.proj.sub=$('[data-s]',m.box).value.trim();S.proj.date1=$('[data-d]',m.box).value;S.proj.u=now();const t=todayN();if(t)V.day=t;m.close();save();render();};
   $('[data-ex]',m.box).onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='isaiah61-backup.json';a.click();};
   $('[data-im]',m.box).onclick=()=>{const f=document.createElement('input');f.type='file';f.accept='.json';f.onchange=async()=>{try{mergeIn(JSON.parse(await f.files[0].text()));m.close();save();render();}catch(e){console.warn(e);}};f.click();};
-  $('[data-sync]',m.box).onclick=()=>{m.close();pull();};
+  $('[data-sync]',m.box).onclick=()=>{m.close();if(room)pollRoom();else pull();};
   $('[data-demo]',m.box).onclick=()=>{m.close();loadDemo();};
   const ud=$('[data-undemo]',m.box);if(ud)ud.onclick=()=>{m.close();removeDemo();};
 }
@@ -958,14 +992,223 @@ function removeDemo(){
   if(V.plan==='demo-plan')V.plan=null;V.sel=null;save();render();
 }
 
+const isHallPlan=p=>p?.gen==='hall';
+const schedulePart=s=>partOfTime(s.start||s.sortTime);
+function hallView(place=''){return /무대|워십|강단/.test(place)?'platform':/객석|FOH/.test(place)?'seats':'all';}
+function hallLink(place='',context='',label='3D 보기',venue=S.proj.venue||VENUE){
+  const view=hallView(place,venue);
+  return view?`<button type="button" class="loc-3d noprint" data-hall="${view}" data-context="${esc(context||place||venue)}" aria-label="${esc((context||place||venue)+' 3D 보기')}">${esc(label)}</button>`:'';
+}
+function cameraLenses(c){return (c?.gear||[]).map(id=>byId(S.gear,id)).filter(g=>g&&g.cat==='렌즈');}
+function cameraOptics(c,p){return CameraOptics.initial(c?.optics,cameraLenses(c),p?.fov);}
+function cameraFov(p){const c=byId(S.cams,p.ref);return isHallPlan(byId(S.plans,p.plan))||c?.optics?CameraOptics.angles(cameraOptics(c,p)).horizontal:(p.fov??RIGF[rig0(c)]??40);}
+function cameraLink(c,label='화각 미리보기'){
+
+  return `<button type="button" class="loc-3d noprint" data-hall="cameras" data-camera="${esc(c.id)}" data-context="${esc(camName(c)+(c.pos?' · '+c.pos:''))}" aria-label="${esc(camName(c)+' '+label)}">${esc(label)}</button>`;
+}
+function locationField(input,place,context,venueOnly=false){
+  const link=hallLink(place,context,'3D 보기',venueOnly?'':S.proj.venue);
+  return `<div class="location-field" data-location-field="${venueOnly?'venue':'area'}" data-location-context="${esc(context||'')}">${input}<span>${link}</span></div>`;
+}
+function updateLocationField(input){
+  const wrap=input.closest('[data-location-field]');
+  if(wrap)wrap.lastElementChild.innerHTML=hallLink(input.value,wrap.dataset.locationContext,'3D 보기',wrap.dataset.locationField==='venue'?'':S.proj.venue);
+}
+function assignedLocations(cams){
+  return cams.map(c=>cameraLink(c,camName(c)+' · 3D')).filter(Boolean).join(' ');
+}
+const leadersOf=s=>(s.leaders||[]).map(id=>byId(S.tmem,id)).filter(Boolean);
+const leaderNames=s=>leadersOf(s).map(m=>m.name||m.part+' 담당 미정').join(' · ');
+function hallData(requestedCamera=''){
+ const pl=previewPlan(requestedCamera),t=stageTeam(),song=byId(S.songs,dayRec(V.day).song);
+ const members=(t?teamMem(t.id):[]).map(m=>({...m,...(m.at?.[pl?.id]||{})})).filter(m=>Number.isFinite(m.x)&&Number.isFinite(m.y));
+ const cameras=pl?pinsFor(V.day,V.part,pl.id).filter(p=>p.kind==='cam').map(p=>{const c=byId(S.cams,p.ref);return {...p,no:c.no,pos:c.pos,operator:opOf(c)?.name||'',optics:cameraOptics(c,p),lenses:cameraLenses(c),height:p.cameraView?.height??RIGH[rig0(c)]??1.6,tilt:p.cameraView?.tilt};}):[];
+ return {members,cameras,pl,requestedCamera,viewer,active:song&&song.segment===dayRec(V.day).cue?song.leaders:[],saveCamera:viewer?null:saveCameraPreview};
+}
+function saveCameraPreview(pinId,settings){
+ const c=byId(S.cams,settings.ref);let p=byId(S.pins,pinId);
+ if(viewer||!c||!p||p.ref!==c.id)return false;
+ p=ownPin(p);if(V.sel===pinId)V.sel=p.id;p.rot=settings.rot;p.cameraView={height:settings.height,tilt:settings.tilt};touch(p);
+ c.optics={...CameraOptics.normalize(settings),lensId:settings.lensId||''};touch(c);
+ finish('촬영 프리뷰',`CAM ${c.no} · ${c.optics.focal}mm 설정`);
+ return {id:p.id};
+}
+
+function previewPlan(cameraId){
+  const p=S.pins.find(p=>p.day===V.day&&p.kind==='cam'&&p.ref===cameraId&&inPart(p.part,V.part));
+  return byId(S.plans,p?.plan)||planNow();
+}
+function openVenue(link){
+  const details=hallData(link.dataset.camera||'');if(!details.pl){toast('플랏에서 도면을 추가하세요.');return;}
+  const pl=details.pl;
+  details.coords=p=>{const [x,z]=toM(pl,p.x,p.y);return {x,z};};
+  details.elevation=(x,z)=>floorAt(pinsFor(V.day,V.part,pl.id),pl,x,z).h;
+  const f=isHallPlan(pl)?hallSeating.fraction(pl,367,170):[.5,.2];
+  if(link.dataset.camera&&!details.cameras.some(c=>c.ref===link.dataset.camera)){toast('이 카메라를 플랏에 배치하면 화각을 미리 볼 수 있습니다.',3200);return;}
+  const [x,z]=toM(pl,...f);details.target={x,z,y:details.elevation(x,z)+1.3};
+  details.pins=[...pinsFor(V.day,V.part,pl.id).filter(p=>p.kind!=='cam'),...tmPins(pl)];
+  details.build=build3D;details.dispose=disposeGroup;details.redraw=dirty3;details.resize=resize3D;details.bind=bindOrbit;
+  VenueView.open(ensureThree,link.dataset.hall||'all',link.dataset.context||'',details);
+}
+function sourcePanel(){
+  const links=S.sources||[];
+  return `<details class="source-panel"><summary>행사 자료 · ${links.length}개</summary><div class="source-links">${links.map(l=>`<a href="${esc(safeURL(l.url))}" target="_blank" rel="noopener noreferrer">${esc(l.name)}</a>${viewer?'':`<button class="chip" data-del="sources" data-id="${l.id}">삭제</button>`}`).join('')}${viewer?'':'<button class="chip" data-new-source>자료 링크 추가</button>'}</div></details>`;
+}
+const safeURL=v=>{try{const u=new URL(v);return u.protocol==='https:'?u.href:'';}catch{return '';}};
+function cueSignals(c){
+ const fields=[['LED',c.led],['SOUND',c.sound],['LIGHT',c.light],['CAM',c.camera]];
+ return `<div class="cue-signals">${fields.filter(([,v])=>v).map(([k,v])=>`<span><small>${k}</small>${esc(v)}</span>`).join('')}</div>`;
+}
+function programView(all){
+ const rows=all.filter(s=>!V.part||schedulePart(s)===V.part),current=dayRec(V.day).cue;
+ return `<div class="program-head"><h2>전체 진행</h2><span>현장 진행 순서</span></div><div class="program-list">${rows.map((s,i)=>`<article class="program-row ${s.id===current?'current':''}"><div class="program-time"><b>${esc(s.start||'순서 진행')}</b><small>${s.end?'– '+esc(s.end):s.rt?esc(s.rt)+'분':s.timeGroup?esc(s.timeGroup):''}</small></div><div class="program-content"><div class="program-title"><h3>${esc(s.title)}</h3>${viewer?'':`<button class="chip" data-cue-current="${s.id}" aria-pressed="${s.id===current}" aria-label="${esc(s.title)} ${s.id===current?'현재 큐 취소':'현재 큐로 지정'}">${s.id===current?'진행 중 · 취소':'현재 큐'}</button>`}</div><p>${esc(s.who||'')}${s.who&&s.note?' · ':''}${esc(s.note||'')}</p>${cueSignals(s)}${(S.songs||[]).some(x=>x.segment===s.id)?`<div class="program-songs">${S.songs.filter(x=>x.segment===s.id).sort((a,b)=>a.order-b.order).map(x=>`<button data-song-view="${x.id}">${esc(x.title)}<small>${esc(leaderNames(x))}</small></button>`).join('')}</div>`:''}<div class="program-place">${esc(s.place)} ${s.place?hallLink(s.place,s.title):''}</div>${viewer?'':`<details class="signal-edit"><summary>진행 지시 수정</summary><div>${[['rt','분량(분)'],['led','LED'],['sound','음향'],['light','조명'],['camera','녹화']].map(([k,label])=>`<label>${label}${inp('sched',s,k)}</label>`).join('')}</div></details>`}</div></article>`).join('')}</div>`;
+}
+function songList(editable=true){
+ const groups=rowsToday().map(s=>[s.id,s.title]),day=dayRec(V.day);
+ return `<section class="song-list"><h2>송리스트</h2>${editable&&!viewer?'<button class="chip" data-new-song>곡 추가</button>':''}${groups.filter(([id])=>S.songs.some(s=>s.segment===id)).map(([id,label])=>{const songs=S.songs.filter(s=>s.segment===id).sort((a,b)=>a.order-b.order);return `<details ${day.cue===id?'open':''}><summary>${label} <span>${songs.length}곡</span></summary>${songs.map(s=>`<div class="song-row ${day.song===s.id?'current':''}"><b class="song-number">${String(s.order).padStart(2,'0')}</b><button class="song-title" data-song-view="${s.id}"><strong>${esc(s.title)}</strong><small>${esc(leaderNames(s))}</small></button><span class="key-tag">${esc(s.key||'키 미정')}</span>${editable&&!viewer?`<button class="chip" data-song-current="${s.id}" aria-label="${esc(s.title)} 현재 곡으로 지정">${day.song===s.id?'현재 곡':'곡 지정'}</button>`:''}</div>`).join('')}</details>`;}).join('')}</section>`;
+}
+function performancePanel(cue){
+
+ const day=dayRec(V.day),selected=byId(S.songs,day.song),song=selected&&selected.segment===cue?.id?selected:null;
+ const list=S.songs.filter(x=>x.segment===cue?.id).sort((a,b)=>a.order-b.order),next=song?list[list.indexOf(song)+1]:list[0];
+ return `<section class="performance-panel"><div><small>${song?'현재 곡':'곡별 촬영 준비'}</small><h2>${esc(song?.title||cue?.title||'송리스트 · 인도자 · 배치')}</h2><p>${song?esc(leaderNames(song))+' <span class="key-tag">'+esc(song.key||'키 미정')+'</span>':list.length?list.length+'곡 · 세부 시작 시각 미정':S.songs.filter(s=>rowsToday().some(c=>c.id===s.segment)).length+'곡'}</p>${song?`<p class="song-form">${esc(song.form)}</p>`:''}</div><div class="performance-actions">${song?`<button class="ctl" data-song-view="${song.id}">곡 상세 ↗</button>`:''}${next&&!viewer?`<button class="ctl" data-song-current="${next.id}">${song?'다음 곡':'첫 곡 지정'} · ${esc(next.title)} →</button>`:''}${hallLink('중앙 플로어',song?leaderNames(song):'찬양팀 배치','인원 배치 3D ↗')}<button class="ctl" data-source-view>전체 큐시트 ↗</button></div></section>`;
+}
+function songDialog(id){
+ const song=byId(S.songs,id);if(!song)return;
+ const refs=safeURL(song.media)?`<a href="${esc(safeURL(song.media))}" target="_blank" rel="noopener noreferrer">참고 음원 ↗</a>`:'';
+ const head=`<p>${esc(leaderNames(song))} · ${esc(byId(S.sched,song.segment)?.title||'')}</p>${hallLink('중앙 플로어',leaderNames(song),'인도자 배치 3D 보기')}${refs}`;
+ if(viewer){modal(`<h3>${esc(song.title)}<button class="ib" data-x aria-label="닫기">×</button></h3>${head}<p>키 · ${esc(song.key||'미정')}</p><p class="song-form">${esc(song.form||'송폼 미정')}</p>`);return;}
+ showForm(song.title,head+field('곡명','title',song.title)+field('키','key',song.key,'text',false)+field('참고 음원 주소','media',song.media,'url',false)+`<label class="fld"><span>인도자 (여러 명 선택 가능)</span><select class="in" name="leaders" multiple size="4">${S.tmem.map(m=>`<option value="${m.id}" ${(song.leaders||[]).includes(m.id)?'selected':''}>${esc(m.name||m.part+' 담당 미정')}</option>`).join('')}</select></label><label class="fld"><span>송폼 · 현장 메모</span><textarea class="in" rows="4" name="form">${esc(song.form)}</textarea></label>`,f=>{song.title=f.get('title').trim();song.key=f.get('key').trim();song.media=safeURL(f.get('media'));song.leaders=f.getAll('leaders');song.form=f.get('form');touch(song);finish('곡 수정',song.title);});
+}
+
+const cmd=(id,label,cls='')=>`<button type="button" class="ctl ${cls}" data-act="${id}">${label}</button>`;
+const camName=c=>c?'CAM '+String(c.no).padStart(2,'0'):'미지정';
+const safeNumber=n=>Number.isFinite(Number(n))?Number(n):0;
+const rowsToday=()=>S.sched.filter(s=>s.day===V.day).sort(byStart);
+// Older rooms can contain switching events in their activity history.
+const recentDeskCalls=day=>(day.calls||[]).filter(l=>l.type!=='대기 지정'&&l.type!=='카메라 전환').slice(-5);
+function liveInfo(){
+ const day=dayRec(V.day), rows=rowsToday(),cue=byId(rows,day.cue),next=rows[cue?rows.indexOf(cue)+1:0];
+ const cams=camsFor(V.day,cue?schedulePart(cue):'');
+ return {day,rows,cue,next,cams};
+}
+function panel(title,act=''){return `<div class="ph"><h2>${title}</h2><div class="actions">${act}</div></div>`;}
+function floorDiagram(cams,day){
+ const pl=planNow();if(!pl)return '<div class="empty">플랏에서 도면을 등록하세요.</div>';
+ const ratio=pl.w/pl.h,W=800,H=440;
+ const scale=Math.min(W/pl.w,H/pl.h),pw=pl.w*scale,ph=pl.h*scale,ox=(W-pw)/2,oy=(H-ph)/2;
+ const xy=p=>[ox+safeNumber(p.x)*pw,oy+safeNumber(p.y)*ph];
+ const cue=byId(S.sched,day.cue),pins=pinsFor(V.day,cue?schedulePart(cue):'',pl.id);
+ const custom=imgOf(pl);
+ const areas=pins.filter(p=>p.kind==='area');
+ const shapes=areas.filter(p=>!isHallPlan(pl)||p.id!=='stage1').map(p=>{const [x,y]=xy(p),[wm,hm]=mPerFrac(pl),w=(p.w||10)/wm*pw,h=(p.d||5)/hm*ph;return `<g transform="translate(${x} ${y}) rotate(${safeNumber(p.rot)})"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="#181818" stroke="#fff" stroke-width="1.5"/><path d="M${-w/2} ${h/2-4}h${w}" stroke="#fff"/><text class="area-text" y="5" text-anchor="middle">${esc(p.name||'구역')}</text></g>`;}).join('');
+ const markers=pins.filter(p=>p.kind==='cam'&&cams.some(c=>c.id===p.ref)).map(p=>{
+   const c=byId(cams,p.ref),[x,y]=xy(p);
+   const length=clamp((p.rng??.22)*pw,14,400),side=length*Math.tan(cameraFov(p)*Math.PI/360);
+   return `<g transform="translate(${x} ${y})"><g transform="rotate(${safeNumber(p.rot)})"><path d="M0 0 L${-side} ${-length} Q0 ${-length*1.13} ${side} ${-length}Z" fill="none" stroke="#fff" stroke-width="1.5"/></g><rect x="-23" y="-12" width="46" height="24" rx="4" fill="#181818" stroke="#fff"/><text fill="#fff" text-anchor="middle" y="4" class="marker">C${String(c.no).padStart(2,'0')}</text></g>`;}).join('');
+ return `<svg class="floor" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(pl.name)} 카메라 배치도"><defs><pattern id="draftGrid" patternUnits="userSpaceOnUse" width="24" height="24"><path d="M0 3V0h3" fill="none" stroke="#fff" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="#000"/><rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="url(#draftGrid)" stroke="#fff"/>${custom?`<image x="${ox}" y="${oy}" width="${pw}" height="${ph}" href="${esc(custom)}"/>`:''}${shapes}${markers}</svg>`;
+}
+function deskView(){
+ const {day,rows,cue,next,cams}=liveInfo();
+ const activeIndex=cue?rows.indexOf(cue)+1:0;
+ const button=(action,label,style='')=>viewer?'':cmd(action,label,style);
+ const log=recentDeskCalls(day).reverse();
+ const meter=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
+
+ return `<div class="workspace"><section class="field event-field" aria-label="촬영 감독 데스크">
+  <div class="scene-head"><h1>${esc(S.proj.title)}</h1><p>${esc(S.proj.venue||VENUE)}</p><p class="event-date">${esc(dateStr(V.day))}</p></div>
+  <aside class="locator"><button class="hall-entry" data-hall="all"><span>${esc(planNow()?.name||'행사장')}</span><strong>공간 3D 보기 ↗</strong></button><details class="hall-floor" ${V.floorOpen?'open':''}><summary>카메라 배치도</summary>${floorDiagram(cams,day)}${button('plot','배치 편집 ↗','map-open')}</details></aside>
+  <div class="subject"><div class="field-tag">현재 큐 <span class="cue-index">${String(activeIndex).padStart(2,'0')} / ${String(rows.length).padStart(2,'0')}</span></div><h2>${esc(cue?.title||'시작 대기')}</h2><p class="duration">${cue?.place?esc(cue.place)+' '+hallLink(cue.place,cue.title)+' · ':''}${cue?esc([cue.start,cue.end].filter(Boolean).join(' — ')||'순서 진행 · 세부 시각 미정'):''}</p>${cue?.note?`<p class="cue-note">${esc(cue.note)}</p>`:''}${cue?cueSignals(cue):''}</div>
+  ${viewer?'':`<div class="scene-menu">${next?button('advance','다음 큐 진행 <span>→</span>','active'):''}${button('cue','큐 수정 <span>↗</span>')}${button('delay','시간 조정 <span>↗</span>')}${button('note','현장 지시 <span>＋</span>')}</div>`}
+  <dl class="telemetry"><div><dt>현장 시각</dt><dd id="clk">${clockText()}</dd></div>${meter('다음 큐',next?.title||'없음')}${meter('다음 큐 시작',next?.start||'—')}</dl>
+ </section>${performancePanel(cue)}<div class="field-details"><section class="detail-list">${panel('카메라 배정',button('camera','배정 수정 ↗'))}<div class="opslist">${cams.map(c=>`<div class="oprow"><b class="camnum">C${String(c.no).padStart(2,'0')}</b><div><strong>${esc(c.shot||'샷 미지정')}</strong><small>${esc(c.pos||rigTxt(c))} · ${esc(opOf(c)?.name||'담당 미정')}</small></div>${cameraLink(c)}</div>`).join('')||'<p class="quiet">카메라 탭에서 등록하세요.</p>'}</div></section>
+ <section class="detail-list">${panel('현장 지시',button('note','＋ 지시 등록'))}${day.notes?`<p class="notice"><b>공지</b> ${esc(day.notes)}</p>`:''}${log.map(l=>`<div class="logrow"><time>${esc(l.time)}</time><b>${esc(l.type)}</b><span>${esc(l.text)}</span></div>`).join('')||'<p class="quiet">등록한 지시와 큐 전환 기록이 여기에 표시됩니다.</p>'}</section></div></div>`;
+}
+function record(type,text){
+ const day=dayRec(V.day);day.calls=[...(day.calls||[]),{id:uid(),time:clockText(),type,text}].slice(-120);touch(day);
+}
+function finish(type,text){record(type,text);save();render();}
+function showForm(title,fields,submit,label='저장'){
+ const m=modal(`<form><h3>${esc(title)}<button type="button" class="ib" data-x aria-label="닫기">×</button></h3>${fields}<p class="formerr" role="alert"></p><div class="btns"><button class="btn" type="submit">${esc(label)}</button></div></form>`);
+ const form=$('form',m.box);form.onsubmit=async e=>{e.preventDefault();const b=$('[type=submit]',form);b.disabled=true;try{await submit(new FormData(form));m.close();}catch(err){$('.formerr',form).textContent=err.message||'다시 시도해주세요.';}finally{b.disabled=false;}};
+ return m;
+}
+const field=(label,name,value='',type='text',required=true)=>`<label class="fld"><span>${label}</span><input class="in" type="${type}" name="${name}" value="${esc(value)}" ${required?'required':''} maxlength="200"></label>`;
+const options=(rows,id,label)=>rows.map(r=>`<option value="${esc(r.id)}" ${r.id===id?'selected':''}>${esc(label(r))}</option>`).join('');
+function shiftSchedule(){
+ const {rows,cue,next}=liveInfo();if(!rows.length){V.tab='sched';render();return;}
+ const first=next||cue||rows[0];
+ showForm('런다운 시간 조정',`<label class="fld"><span>이 큐부터 이후 일정을 함께 이동</span><select name="id" class="in">${options(rows,first.id,r=>r.start+' '+r.title)}</select></label><label class="fld"><span>이동할 분 (지연 +, 당김 −)</span><input class="in" name="minutes" type="number" required min="-240" max="240" value="5"></label>`,f=>{
+ const shift=Number(f.get('minutes')),changed=rows.slice(rows.findIndex(r=>r.id===f.get('id'))),updates=[];
+ for(const r of changed){const item={};for(const k of ['start','end','sortTime']){if(!r[k])continue;const [h,m]=r[k].split(':').map(Number),t=h*60+m+shift;if(t<0||t>=1440)throw Error('날짜를 넘기는 일정은 일정 탭에서 개별 수정하세요.');item[k]=String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');}updates.push(item);}
+ changed.forEach((r,i)=>touch(Object.assign(r,updates[i])));finish('시간 조정',changed[0].title+'부터 '+changed.length+'개 큐 · '+(shift>0?'+':'')+shift+'분');
+ });
+}
+function quickCue(){
+ const {rows,cue}=liveInfo();
+ if(!rows.length){V.tab='sched';render();return;}
+ const first=cue||rows[0];
+ const m=showForm('진행 큐 수정',`<label class="fld"><span>수정할 큐</span><select class="in" name="id">${options(rows,first.id,r=>(r.start||'')+' '+r.title)}</select></label>`+field('큐 이름','title',first.title)+locationField(field('장소','place',first.place,'text',false),first.place,first.title)+field('시작','start',first.start,'time',false)+field('종료','end',first.end,'time',false)+field('촬영 지시','note',first.note,'text',false)+'<label class="checkbox"><input type="checkbox" name="current"> 이 큐를 현재 큐로 지정</label>',f=>{
+ if(f.get('end')&&f.get('start')&&f.get('end')<f.get('start'))throw Error('종료 시간을 시작 이후로 지정하세요.');
+ const s=byId(S.sched,f.get('id'));Object.assign(s,{title:f.get('title').trim(),place:f.get('place').trim(),start:f.get('start'),end:f.get('end'),note:f.get('note')});touch(s);
+ if(f.has('current'))dayRec(V.day).cue=s.id;finish('큐 수정',s.title);
+ });const form=$('form',m.box);form.elements.id.onchange=e=>{const s=byId(rows,e.target.value);for(const k of ['start','end','title','note','place'])form.elements[k].value=s[k]||'';form.elements.place.closest('[data-location-field]').dataset.locationContext=s.title;updateLocationField(form.elements.place);};
+}
+function quickCamera(){
+ const {cams}=liveInfo();if(!cams.length){V.tab='cams';render();return;}
+ const first=cams[0],m=showForm('카메라 배정 수정',`<label class="fld"><span>카메라</span><select class="in" name="id">${options(cams,first.id,camName)}</select></label><label class="fld"><span>오퍼레이터</span><select class="in" name="op"><option value="">담당 미정</option>${options(working(V.day),first.op,c=>c.name)}</select></label>`+locationField(field('촬영 위치','pos',first.pos,'text',false),first.pos,camName(first))+field('샷 지시','shot',first.shot,'text',false),f=>{const c=byId(S.cams,f.get('id'));Object.assign(c,{pos:f.get('pos'),op:f.get('op'),shot:f.get('shot')});touch(c);finish('배정 수정',camName(c)+' · '+(c.shot||c.pos||'배정 변경'));});
+ const form=$('form',m.box);form.elements.id.onchange=e=>{const c=byId(cams,e.target.value);for(const k of ['op','pos','shot'])form.elements[k].value=c[k]||'';form.elements.pos.closest('[data-location-field]').dataset.locationContext=camName(c);updateLocationField(form.elements.pos);};
+}
+function deskAction(a){
+ if(viewer)return;const {day,next}=liveInfo();
+ if(a==='advance'&&next){day.cue=next.id;finish('큐 진행',next.title);}
+ if(a==='delay')shiftSchedule();if(a==='cue')quickCue();if(a==='camera')quickCamera();if(a==='plot'){V.tab='plot';render();}
+ if(a==='note')showForm('현장 지시 등록','<label class="fld"><span>전체 촬영팀에게 표시할 내용</span><textarea name="text" class="in" required maxlength="400" rows="3" placeholder="예: 2번 카메라, 연단 우측으로 이동"></textarea></label>',f=>{const t=f.get('text').trim();if(!t)throw Error('지시 내용을 입력하세요.');finish('감독 지시',t);},'팀에 표시');
+}
+function lockFields(main){main.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=!el.matches('[data-hall],[data-cs3],[data-cvz],[data-song-view],[data-source-view],.seat-menu'));}
+function wireDesk(){
+ $('#main').addEventListener('toggle',e=>{if(e.target.matches('.hall-floor')&&e.target.isConnected)V.floorOpen=e.target.open;},true);
+ document.addEventListener('click',e=>{
+   const link=e.target.closest('[data-hall]');
+   if(link)openVenue(link);
+ });
+ document.addEventListener('input',e=>{if(e.target.matches('[data-location-field] input'))updateLocationField(e.target);});
+ $('#rooms').hidden=viewer||!!room&&!owner;$('#rooms').onclick=roomsDialog;$('#share').onclick=share;$('#share').textContent=viewer?'팀 보기 링크':'팀 공유';
+ if(room)$('.brand').href=editorKey?editURL(room,editorKey):roomURL(room,viewing);
+ else if(sharedField)$('.brand').href=fieldURL(sharedField);
+ $('#main').addEventListener('click',e=>{
+   const btn=e.target.closest('[data-act]');
+   if(viewer)return;
+   if(btn)deskAction(btn.dataset.act);
+   if(e.target.closest('[data-new-source]'))showForm('행사 자료 추가',field('자료명','name')+field('자료 주소','url','','url'),f=>{const url=safeURL(f.get('url'));if(!url)throw Error('HTTPS 주소를 입력하세요.');add('sources',{name:f.get('name').trim(),url});render();});
+   if(e.target.closest('[data-new-song]')){
+     const rows=rowsToday();if(!rows.length){toast('큐시트에 곡을 연결할 큐를 먼저 추가하세요.');return;}
+     showForm('곡 추가',field('곡명','name')+`<label class="fld"><span>연결할 큐</span><select name="cue" class="in">${options(rows,dayRec(V.day).cue,r=>r.title||'제목 미정')}</select></label>`,f=>{const segment=f.get('cue');add('songs',{title:f.get('name').trim(),segment,order:1+Math.max(0,...S.songs.filter(s=>s.segment===segment).map(s=>s.order||0)),leaders:[]});render();});
+   }
+ });
+}
+
+
 /* ═══ 렌더 · 이벤트 ═══ */
-const VIEWS={call:vCall,sched:vSched,crew:vCrew,teams:vTeams,gear:vGear,cams:vCams};
+const VIEWS={desk:deskView,call:vCall,sched:vSched,crew:vCrew,teams:vTeams,gear:vGear,cams:vCams};
 function render(){
   if(drag){pendR=true;return;}
-  const tab=TABS.find(t=>t.k===V.tab)||TABS[0],showDays=!['crew','gear','teams'].includes(V.tab),today=todayN();
-  $('#bar').innerHTML=(showDays?`<div class="days">${DAYN.map(n=>{const d=dayDate(n);return `<button data-day="${n}" class="${V.day===n?'on':''}">DAY ${n}<small>${d?dayLabel(n)+(today===n?' · 오늘':''):'&nbsp;'}</small></button>`;}).join('')}</div>${['call','sched','cams','plot'].includes(V.tab)?`<div class="days parts">${[['','전체'],...PARTS.map(p=>[p,p])].map(([v,l])=>`<button data-part="${v}" class="${V.part===v?'on':''}">${l}</button>`).join('')}</div>`:''}`:`<b style="font-size:15px">${tab.n}</b>`)+
-    `<span class="sp"></span><button class="ib" data-bar="theme" aria-label="${effDark()?'밝게':'어둡게'}">${ic(effDark()?'sun':'moon',16)}</button><button class="ib" data-bar="undo" aria-label="실행 취소"${H.u.length?'':' disabled'}>${ic('undo',16)}</button><button class="ib" data-bar="redo" aria-label="다시 실행"${H.r.length?'':' disabled'}>${ic('redo',16)}</button><button class="ib" data-bar="copy" aria-label="텍스트 복사">${ic('copy',16)}<span class="tx">복사</span></button><button class="ib" data-bar="print" aria-label="인쇄">${ic('print',16)}</button><button class="ib" data-bar="cog" aria-label="설정">${ic('cog',16)}</button>`;
-  $('#tabs').innerHTML=TABS.map(t=>`<button class="${t.k===V.tab?'on':''}" data-tab="${t.k}">${ic(t.i,22)}${t.n}</button>`).join('');
+  document.body.classList.toggle('poster-desk', V.tab==='desk');
+  document.body.dataset.tab=V.tab;document.body.classList.toggle('viewer',viewer);
+  $('#share').textContent=viewer?'팀 보기 링크':'팀 공유';$('#rooms').hidden=viewer||!!room&&!owner;
+  const tab=TABS.find(t=>t.k===V.tab)||TABS[0];
+  const filterParts=['call','sched','cams','plot'].includes(V.tab);
+  const filter=filterParts ? `<div class="days parts" aria-label="시간대">${[['','전체'],...PARTS.map(p=>[p,p])].map(([value,label])=>`<button data-part="${value}" aria-pressed="${V.part===value}" class="${V.part===value?'on':''}">${label}</button>`).join('')}</div>` : '';
+  $('#bar').innerHTML=`<button class="nav-toggle" aria-controls="tabs" aria-expanded="false">${ic(tab.i,17)}${tab.n}<span aria-hidden="true">⌄</span></button>`+(!['crew','gear','teams'].includes(V.tab)?`<select class="day-switch" aria-label="행사 날짜">${DAYN.map(n=>`<option value="${n}" ${V.day===n?'selected':''}>DAY ${n} · ${esc(dayLabel(n))}</option>`).join('')}</select>`:'')+filter;
+  const tool=(key,label,icon,disabled=false)=>`<button data-bar="${key}" ${disabled?'disabled':''}>${ic(icon,16)}${label}</button>`;
+  $('#tool-actions').innerHTML=[
+    tool('theme',effDark()?'밝은 화면':'어두운 화면',effDark()?'sun':'moon'),
+    ...(viewer?[]:[tool('undo','실행 취소','undo',!H.u.length),tool('redo','다시 실행','redo',!H.r.length)]),
+    tool('copy','텍스트 복사','copy'),tool('print','인쇄','print'),
+    ...(viewer?[]:[tool('cog','현장 설정','cog')])
+  ].join('');
+  $('#tabs').classList.remove('expanded');
+  $('#tabs').innerHTML=TABS.filter(t=>!viewer||t.k!=='plot').map(t=>`<button class="${t.k===V.tab?'on':''}" ${t.k===V.tab?'aria-current="page"':''} data-tab="${t.k}">${ic(t.i,22)}${t.n}</button>`).join('');
   const main=$('#main');
   disposeCV();
   if(V.tab==='plot'){
@@ -975,7 +1218,7 @@ function render(){
   }else{
     const st=main.scrollTop,ae=document.activeElement,keep=ae&&ae.dataset&&ae.dataset.id&&{id:ae.dataset.id,k:ae.dataset.k};
     main.className='';main.innerHTML=VIEWS[V.tab]();main.scrollTop=st;
-    if(V.tab==='call'&&V.cs3)mountCV();
+    if(viewer)lockFields(main);if(V.tab==='call'&&V.cs3)mountCV();
     if(V.focus){const el=$(`[data-id="${V.focus}"][data-k="${V.focusK||'name'}"]`,main);if(el)el.focus();V.focus=null;}
   }
 }
@@ -989,16 +1232,215 @@ function addRow(col,b){
   if(col==='cams'){const no=Math.max(0,...S.cams.filter(c=>c.day===V.day).map(c=>c.no||0))+1;it=add('cams',{day:V.day,part:V.part,no,rigs:['트라이포드'],rig:'트라이포드',gear:[],pos:'',op:'',shot:'',note:''});}
   V.focus=it.id;V.focusK=col==='tmem'?'part':col==='crew'||col==='teams'?'name':col==='sched'?'title':col==='cams'?'op':'name';render();
 }
+let revision='',sending=false,pending=false,polling=false,baseDoc=null,sharingBusy=false;
+const ROOM_API=window.ISAIAH_ROOM_API||'';
+const endpoint=ROOM_API?new URL('api/rooms/'+room,ROOM_API).href:'';
+function statusLabel(t){$('#status').textContent=t;}
+const authHeaders=()=>owner?{'X-Director-Key':access.key}:editorKey?{'X-Editor-Key':editorKey}:{};
+const syncLabel=()=>viewer?(editorKey?'편집 링크 만료 · 보기 전용':'팀 보기 · 동기화됨'):'공동 편집 · 동기화됨';
+const busyEditing=()=>drag||$('.ov')||$('.hall-dialog[open]')||/INPUT|SELECT|TEXTAREA/.test(document.activeElement?.tagName||'');
+function resetHistory(){H.u=[];H.r=[];H.c=snap();}
+function checkRole(r){
+ if(!viewer&&r.headers.get('X-Cue-Role')==='viewer'){
+  viewer=true;pending=false;if(V.tab==='plot')V.tab='desk';document.querySelectorAll('.ov').forEach(el=>el.remove());document.querySelectorAll('dialog[open]').forEach(el=>el.close());
+  if(S){render();toast('편집 링크가 만료되어 보기 전용으로 전환됐습니다.',4000);}
+ }
+}
+
+function queueRoomSave(){pending=true;persist();void pushRoom();}
+async function pushRoom(){
+ if(!room||viewer||sending||sharingBusy||!pending)return;
+ sending=true;statusLabel('저장 중');
+ try{
+   let conflicts=0;while(pending){
+     const body=snap();
+     const r=await fetch(endpoint,{method:'PUT',headers:{'Content-Type':'application/json',...authHeaders(),'X-Cue-Revision':revision},body});
+     if(r.status===409){if(++conflicts>2)throw Error();
+       const latest=await fetch(endpoint,{headers:authHeaders()});if(!latest.ok)throw Error();
+       checkRole(latest);if(viewer)throw Error('편집 링크 만료 · 보기 전용');
+       const remote=await latest.json();mergeRoom(remote);baseDoc=structuredClone(remote);revision=latest.headers.get('X-Cue-Revision');resetHistory();persist();if(!busyEditing())render();continue;
+     }
+     if(!r.ok){if(r.status===403){checkRole(new Response(null,{headers:{'X-Cue-Role':'viewer'}}));throw Error('편집 링크 만료 · 보기 전용');}if(r.status===413)throw Error('파일이 너무 큽니다 · 도면 크기를 줄여주세요');throw Error();}
+     revision=r.headers.get('X-Cue-Revision');baseDoc=JSON.parse(body);pending=body!==snap();persist();
+   }
+   statusLabel(syncLabel());
+ }catch(e){statusLabel(/도면|편집 링크/.test(e.message)?e.message:'기기에 보관 · 전송 재시도');}finally{sending=false;}
+}
+function mergeRoom(rem){
+  if(baseDoc){const merged=CueSync.merge(baseDoc,S,rem);S=merged.doc;if(merged.conflicts)toast('같은 항목의 동시 수정은 마지막 저장 내용을 반영합니다.',3500);return;}
+  // Compatibility with unsent edits cached before field-level rebasing existed.
+  const tomb={...S.del};for(const [k,v] of Object.entries(rem.del||{}))tomb[k]=Math.max(tomb[k]||0,v);
+  for(const c of COLS){const m=new Map();for(const it of [...(S[c]||[]),...(rem[c]||[])]){const other=m.get(it.id);if(!other||(it.u||0)>(other.u||0))m.set(it.id,it);}S[c]=Array.from(m.values()).filter(it=>!(it.id in tomb && tomb[it.id]>=(it.u||0)));}
+  S.del=tomb;if((rem.proj.u||0)>(S.proj.u||0))S.proj=rem.proj;
+}
+async function pollRoom(){
+ if(!room||sending||polling||sharingBusy)return;if(pending&&!viewer){void pushRoom();return;}
+ polling=true;const base=revision;
+ try{const r=await fetch(endpoint,{headers:{...authHeaders(),'X-Cue-Revision':base}});checkRole(r);
+ if(r.status!==204){if(!r.ok)throw Error();const doc=await r.json();if(base!==revision||(!viewer&&pending)||sending)return;
+ if(!viewer&&busyEditing()){statusLabel('새 변경 있음 · 입력 완료 후 반영');return;}
+ S=doc;baseDoc=structuredClone(doc);pending=false;for(const c of COLS)S[c]||=[];revision=r.headers.get('X-Cue-Revision');resetHistory();persist();render();}
+ statusLabel(syncLabel());}catch{statusLabel('연결 끊김 · 재연결 중');}finally{polling=false;}
+}
+
+async function openApp(){
+ if(room){
+   if(!ROOM_API)throw Error('보호된 공유 현장에 연결할 수 없습니다.');
+   if(!/^[a-f0-9]{48}$/.test(room))throw Error('현장 링크를 확인하세요.');
+   let cached;try{cached=JSON.parse(localStorage.getItem(roomCache));}catch{}
+   try{
+     const response=await fetch(endpoint,{headers:authHeaders()});if(!response.ok)throw Error();
+     if(response.headers.get('X-Cue-Role')==='viewer')viewer=true;
+     const remote=await response.json();pending=!viewer&&!!cached?.pending;
+     if(pending){S=cached.doc;baseDoc=cached.base;mergeRoom(remote);}else S=remote;
+     revision=response.headers.get('X-Cue-Revision');baseDoc=structuredClone(remote);
+   }catch{if(!cached?.doc)throw Error('공유 현장을 불러오지 못했습니다. 주소와 연결을 확인하세요.');
+     S=cached.doc;revision=cached.revision;baseDoc=cached.base;pending=!viewer&&!!cached.pending;}
+ }
+ for(const col of COLS)S[col]||=[];
+ boot();
+ if(room){statusLabel(syncLabel());if(pending)void pushRoom();}
+ if(owner&&hash.has('share')){history.replaceState(null,'',roomURL(room));void share();}
+}
+async function portableDoc(){
+ const doc=structuredClone(S);
+ if(room)return doc;
+ const keys=[...doc.plans.filter(p=>!p.gen&&!p.src).map(ikey),...doc.tmem.filter(m=>m.iv).map(m=>'tm-'+m.id+'@'+m.iv)];
+ for(const id of keys){
+   if(doc.assets.some(a=>a.id===id))continue;
+   let data=IMG[id]||await idb.get(id);
+   if(!data&&DB){const r=await DB.from(SB.table).select('content').eq('id',SB.row+'-img-'+id).maybeSingle();data=r.data?.content?.d;}
+   if(!data)throw Error('도면 또는 인원 사진을 불러온 후 다시 공유하세요.');
+   doc.assets.push({id,data,u:now()});
+ }
+ return doc;
+}
+const randomKey=n=>Array.from(crypto.getRandomValues(new Uint8Array(n)),b=>b.toString(16).padStart(2,'0')).join('');
+function remember(id,key,title,editKey){const list=registry(),previous=list.find(r=>r.id===id),rooms=list.filter(r=>r.id!==id);rooms.unshift({...previous,id,key,title,...(editKey===undefined?{}:{editKey})});localStorage.setItem('isaiah61.rooms',JSON.stringify(rooms));}
+function roomURL(id,team=false){return location.origin+location.pathname+'#room='+id+(team?'&team=1':'');}
+function editURL(id,key){return roomURL(id)+'&edit='+key;}
+function moveTo(url){
+ const next=new URL(url,location.href);
+ if(next.origin===location.origin&&next.pathname===location.pathname&&next.search===location.search){history.pushState(null,'',next);location.reload();}
+ else location.assign(next);
+}
+addEventListener('hashchange',()=>location.reload());
+function register(){
+ showForm('새 현장 등록',field('행사명','title',S.proj.title)+field('행사장','venue',S.proj.venue||VENUE)+field('첫날','date',S.proj.date1,'date')+
+ '<label class="fld"><span>준비 자료</span><select name="base" class="in"><option value="copy">현재 현장 자료 복사</option><option value="blank">빈 현장</option></select></label><label class="fld"><span>행사장 도면 (선택)</span><input type="file" name="floor" accept="image/*"></label>',async f=>{
+   const doc=f.get('base')==='copy'?await portableDoc():fresh();for(const c of COLS)doc[c]||=[];
+   doc.proj={...doc.proj,title:f.get('title').trim(),venue:f.get('venue').trim(),date1:f.get('date'),u:now()};
+   for(const d of doc.days){d.calls=[];d.cue='';d.song='';d.u=now();}
+   const file=f.get('floor');
+   if(file?.size){const im=await shrink(file,1600),pl={id:uid(),name:doc.proj.venue,w:im.w,h:im.h,iv:now(),u:now()};doc.plans.unshift(pl);doc.assets.push({id:ikey(pl),data:im.data,u:now()});}
+   else if(!doc.plans.length&&/KINTEX|킨텍스/i.test(doc.proj.venue))doc.plans.push({...KINTEX,u:now()});
+   const id=randomKey(24),key=randomKey(32);
+   if(!ROOM_API){
+     if(!DB)throw Error('온라인 연결 후 현장을 등록하세요.');
+     const created=await DB.from(SB.table).insert({id:'isaiah61-field-'+id,content:doc,rev:1,updated_at:new Date().toISOString()});
+     if(created.error)throw Error('새 현장을 저장하지 못했습니다.');
+     localStorage.setItem('isaiah61.fields',JSON.stringify([{id,title:doc.proj.title},...savedFields()]));
+     moveTo(fieldURL(id));return;
+   }
+   const response=await fetch(new URL('api/rooms/'+id,ROOM_API),{method:'PUT',headers:{'X-Director-Key':key,'X-Cue-Revision':'new','Content-Type':'application/json'},body:JSON.stringify(doc)});
+   if(!response.ok)throw Error('현장을 저장하지 못했습니다.');
+   remember(id,key,doc.proj.title);moveTo(roomURL(id));
+ },'현장 만들기');
+}
+function roomsDialog(){
+ const rooms=ROOM_API?registry():savedFields(),m=modal(`<h3>현장 관리<button class="ib" data-x>×</button></h3><p class="quiet">${room?'현재 행사와 장소를 수정하거나, 같은 포맷으로 새 현장을 만드세요.':'현재 자료를 바탕으로 행사명과 장소를 등록하세요.'}</p><div class="btns">${cmd('new','＋ 새 현장 등록','accent')}${cmd('edit','현재 현장 설정')}</div><div class="roomlist"><a href="./">ISAIAH 61 기본 현장</a>${rooms.map(r=>`<a href="${ROOM_API?roomURL(r.id):fieldURL(r.id)}" data-room="${r.id}">${esc(r.title)} ↗</a>`).join('')}</div>`);
+ m.box.onclick=e=>{const a=e.target.closest('[data-act],[data-room]');if(!a)return;e.preventDefault();m.close();if(a.dataset.room){moveTo(ROOM_API?roomURL(a.dataset.room):fieldURL(a.dataset.room));return;}if(a.dataset.act==='edit')settings();else register();};
+}
+async function flushSaves(){
+ for(let i=0;sending&&i<50;i++)await new Promise(r=>setTimeout(r,100));
+ if(sending)throw Error('저장 중입니다. 잠시 후 다시 시도하세요.');
+ if(pending)await pushRoom();
+ if(pending)throw Error('변경 내용이 아직 전송되지 않았습니다. 연결을 확인해주세요.');
+}
+async function updateSharing(enabled,key){
+ await flushSaves();sharingBusy=true;
+ try{
+  for(let i=0;i<4;i++){
+   const r=await fetch(endpoint,{headers:authHeaders()});if(!r.ok)throw Error('공유 상태를 불러오지 못했습니다.');
+   const doc=await r.json(),rev=r.headers.get('X-Cue-Revision');
+   const response=await fetch(endpoint+'/sharing',{method:'PUT',headers:{...authHeaders(),...(key?{'X-Editor-Key':key}:{}),'Content-Type':'application/json','X-Cue-Revision':rev},body:JSON.stringify({enabled})});
+   if(response.status===409)continue;
+   if(!response.ok)throw Error('공유 권한을 변경하지 못했습니다.');
+   S=doc;baseDoc=structuredClone(doc);revision=response.headers.get('X-Cue-Revision');pending=false;resetHistory();persist();render();
+   remember(room,access.key,S.proj.title,enabled?key:'');statusLabel(syncLabel());return;
+  }
+  throw Error('팀원이 저장 중입니다. 잠시 후 다시 시도하세요.');
+ }finally{sharingBusy=false;}
+}
+async function share(){
+ if(!ROOM_API){
+   const url=fieldURL(sharedField);
+   const m=modal(`<h3>팀 공유<button class="ib" data-x aria-label="닫기">×</button></h3><p>이 주소로 접속한 팀원은 같은 현장을 열고 함께 편집할 수 있습니다.</p><label class="fld"><span>현재 현장 공동 편집 주소</span><input readonly class="in" value="${esc(url)}"></label><div class="btns"><button class="btn" data-copy-link>주소 복사</button></div>`);
+   $('[data-copy-link]',m.box).onclick=()=>copyText(url);return;
+ }
+ if(!room){
+  showForm('팀과 공동 편집',`<p class="quiet">현재 큐시트, 크루, 카메라·렌즈와 배치를 그대로 온라인 현장에 저장합니다. 편집 링크를 받은 팀원은 로그인 없이 함께 수정할 수 있습니다.</p><p class="share-caption">${esc(S.proj.title)} · ${esc(S.proj.venue)}</p>`,async()=>{
+   const id=randomKey(24),key=randomKey(32),editKey=randomKey(32),doc=await portableDoc();
+   const r=await fetch(new URL('api/rooms/'+id,ROOM_API),{method:'PUT',headers:{'X-Director-Key':key,'X-Editor-Key':editKey,'X-Cue-Revision':'new','Content-Type':'application/json'},body:JSON.stringify(doc)});
+   if(!r.ok)throw Error(r.status===413?'자료 크기를 줄여 다시 시도하세요.':'공동 편집 현장을 만들지 못했습니다. 연결을 확인해주세요.');
+   remember(id,key,doc.proj.title,editKey);moveTo(roomURL(id)+'&share=1');
+  },'공동 편집 시작');return;
+ }
+ const m=modal(`<h3>팀 공유<button class="ib" data-x aria-label="닫기">×</button></h3><div class="share-content"><p class="quiet">공유 링크를 준비하고 있습니다.</p></div>`),body=$('.share-content',m.box);
+ let key=editorKey||registry().find(r=>r.id===room)?.editKey||'',enabled=!viewer&&!!key;
+ const draw=()=>{
+  const editable=!viewer&&enabled&&!!key,url=editable?editURL(room,key):roomURL(room,true);
+  body.innerHTML=`<span class="share-role">${editable?'팀 에디터 · 공동 편집':'팀 뷰어 · 보기 전용'}</span><p class="quiet">${editable?'이 링크를 받은 팀원은 큐시트·크루·카메라·렌즈·배치를 함께 수정할 수 있습니다. 변경은 약 2초마다 자동으로 반영됩니다.':'보기 링크로는 같은 현장의 내용을 확인할 수 있습니다.'}</p>${owner&&enabled&&!key?'<p class="quiet">이 기기에 편집 링크가 없습니다. 새 링크를 발급하면 이전 편집 링크는 만료됩니다.</p>':''}<label class="fld"><span>${editable?'팀 편집 링크':'팀 보기 링크'}</span><input class="in share-url" aria-label="${editable?'팀 편집 주소':'팀 보기 주소'}" readonly value="${esc(url)}"></label><div class="btns">${cmd('copy',editable?'편집 링크 복사':'보기 링크 복사','accent')}${owner&&!editable?cmd('enable',enabled?'새 편집 링크 발급':'팀 편집 링크 만들기'):''}</div><p class="quiet share-caption">${editable?'링크를 전달받은 사람도 수정할 수 있으므로 함께 작업할 팀원에게만 공유하세요.':'편집하려면 소유자에게 편집 링크를 받으세요.'}</p>${owner?`<details class="share-options"><summary>공유 관리</summary><button class="btn" data-share-action="view">보기 전용 링크 복사</button>${enabled?'<button class="btn" data-share-action="rotate">편집 링크 새로 발급</button><button class="btn" data-share-action="disable">팀 편집 끄기</button><p class="quiet">새로 발급하거나 끄면 이전 편집 링크로는 수정할 수 없습니다.</p>':''}</details>`:''}<p class="formerr" role="alert"></p>`;
+  body.onclick=async e=>{
+   const b=e.target.closest('[data-act],[data-share-action]');if(!b)return;
+   const action=b.dataset.act||b.dataset.shareAction;
+   if(action==='copy'){await copyText(url);return;}if(action==='view'){await copyText(roomURL(room,true));return;}
+   b.disabled=true;
+   try{const next=action==='disable'?'':randomKey(32);await updateSharing(action!=='disable',next);key=next;enabled=!!next;draw();}
+   catch(error){$('.formerr',body).textContent=error.message;b.disabled=false;}
+  };
+ };
+ try{
+  if(owner){const r=await fetch(endpoint+'/sharing',{headers:{...authHeaders(),...(key?{'X-Editor-Key':key}:{})}});if(!r.ok)throw Error('공유 상태를 확인하지 못했습니다. 다시 시도해주세요.');const data=await r.json();enabled=data.enabled;if(!data.matches)key='';}
+  if(m.o.isConnected)draw();
+ }catch(error){body.textContent=error.message;}
+}
+
 function boot(){
   buildPV();
-  applyTheme(document.documentElement.dataset.theme||'');
-  if(ensureKintex())persist();
+  applyTheme(localStorage.getItem(THEME_KEY)||'dark');
+  if(!room&&!sharedField&&ensureKintex())persist();
   DAYN.forEach(dayRec);H.c=snap();
   const main=$('#main');
+  $('#bar').onchange=e=>{if(e.target.matches('.day-switch')){V.day=Number(e.target.value);V.sel=null;V.armed=null;saveUI();render();}};
+  wireDesk();
   $('#bar').addEventListener('click',e=>{
-    const d=e.target.closest('[data-day]');if(d){V.day=Number(d.dataset.day);V.sel=null;V.armed=null;saveUI();render();return;}
     const pt=e.target.closest('[data-part]');if(pt){V.part=pt.dataset.part;V.sel=null;V.armed=null;saveUI();render();return;}
+    const toggle=e.target.closest('.nav-toggle');
+    if(toggle){
+      const expanded=$('#tabs').classList.toggle('expanded');
+      toggle.setAttribute('aria-expanded',String(expanded));
+      if(expanded)$('#tabs [aria-current="page"]').focus();
+    }
+  });
+  const tools=$('#tools');
+  const closeNav=()=>{$('#tabs').classList.remove('expanded');$('.nav-toggle')?.setAttribute('aria-expanded','false');};
+  $('#tabs').addEventListener('focusout',e=>{
+    if(e.relatedTarget && !e.relatedTarget.closest('#tabs,.nav-toggle'))closeNav();
+  });
+  document.addEventListener('click',e=>{
+    if(!e.target.closest('#tools'))tools.open=false;
+    if(!e.target.closest('.nav-toggle,#tabs'))closeNav();
+  });
+  document.addEventListener('keydown',e=>{
+    if(e.key!=='Escape')return;
+    if(tools.open){tools.open=false;tools.querySelector('summary').focus();}
+    if($('#tabs').classList.contains('expanded')){closeNav();$('.nav-toggle').focus();}
+  });
+  tools.addEventListener('click',e=>{
+    if(e.target.closest('button'))tools.open=false;
     const b=e.target.closest('[data-bar]');if(!b)return;
+    if(viewer && !['print','copy','theme'].includes(b.dataset.bar))return;
     if(b.dataset.bar==='theme'){applyTheme(effDark()?'light':'dark');render();return;}
     if(b.dataset.bar==='undo')undoRedo(false);
     if(b.dataset.bar==='redo')undoRedo(true);
@@ -1006,13 +1448,18 @@ function boot(){
     if(b.dataset.bar==='print')print();
     if(b.dataset.bar==='cog')settings();
   });
-  $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){V.tab=b.dataset.tab;V.sel=null;V.armed=null;saveUI();render();}});
-  $('#syncBtn').addEventListener('click',settings);
+  $('#tabs').addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(b){const mobile=$('#tabs').classList.contains('expanded');V.tab=b.dataset.tab;V.sel=null;V.armed=null;saveUI();render();if(mobile)$('.nav-toggle').focus();}});
+
   main.addEventListener('click',e=>{
+    const sv=e.target.closest('[data-song-view]');if(sv){songDialog(sv.dataset.songView);return;}
+    const sr=e.target.closest('[data-source-view]');if(sr){V.tab='sched';render();return;}
+    const sc=e.target.closest('[data-song-current]');if(sc&&!viewer){const song=byId(S.songs,sc.dataset.songCurrent);if(song){const day=dayRec(V.day);day.song=song.id;day.cue=song.segment;touch(day);finish('현재 곡',song.title);}return;}
+    const qc=e.target.closest('[data-cue-current]');if(qc&&!viewer){const day=dayRec(V.day),id=qc.dataset.cueCurrent,title=byId(S.sched,id)?.title||'',cancel=day.cue===id;day.cue=cancel?'':id;day.song='';touch(day);finish(cancel?'현재 큐 취소':'현재 큐',title);return;}
     if(V.tab==='plot')return;
     const c3=e.target.closest('[data-cs3]');if(c3){V.cs3=c3.dataset.cs3==='1';saveUI();render();return;}
     const cz=e.target.closest('[data-cvz]');
     if(cz){const X=CVS.find(x=>x.stage===cz.closest('.cv3'));if(X){if(cz.dataset.cvz==='fit')resetOrbit(X);else X.th.dist=clamp(X.th.dist/(cz.dataset.cvz==='in'?1.3:1/1.3),10,600);dirty3(X);}return;}
+    if(viewer)return;
     const st=e.target.closest('[data-st]');if(st){V.team=st.dataset.st||null;render();return;}
     const tp=e.target.closest('[data-tp]');if(tp){const m=byId(S.tmem,tp.dataset.tp);if(m)pickImage(async({data})=>{const iv=now();await putK('tm-'+m.id+'@'+iv,data);m.iv=iv;touch(m);save();render();},400);return;}
     const mk=e.target.closest('[data-mk]');
@@ -1049,14 +1496,14 @@ function boot(){
     }
   });
   main.addEventListener('change',e=>{
-    const t=e.target,c=t.dataset.c;if(!c)return;
+    if(viewer)return;const t=e.target,c=t.dataset.c;if(!c)return;
     const it=byId(S[c],t.dataset.id);if(!it)return;
     let v=t.value;if(t.type==='number')v=Number(v)||0;
     it[t.dataset.k]=v;touch(it);save();
     if(t.dataset.re)render();
   });
   addEventListener('keydown',e=>{
-    const k=e.key.toLowerCase();
+    if(viewer)return;const k=e.key.toLowerCase();
     if((e.metaKey||e.ctrlKey)&&k==='z'){e.preventDefault();undoRedo(e.shiftKey);return;}
     if(e.ctrlKey&&k==='y'){e.preventDefault();undoRedo(true);return;}
     if(e.key==='Escape'&&V.tab==='plot'&&(V.sel||V.armed)){V.sel=null;V.armed=null;render();}});
@@ -1065,5 +1512,5 @@ function boot(){
   render();initSync();
   window.__i61={S:()=>S,V,render,putImg,PV};
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot);else boot();
+openApp().catch(e=>{$('#main').textContent=e.message;});
 })();
