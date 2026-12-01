@@ -20,7 +20,10 @@ const hallSeating = (() => {
     region(left, front, .12, anchor, commands);
     region(right, front, .12, [734-anchor[0],anchor[1]], mirror(commands));
   }
-  region('STAGE', ivory, 1.2, [367,169], polygon([[337,108],[397,108],[397,143],[494,143],[494,193],[397,193],[397,309],[337,309],[337,193],[240,193],[240,143],[337,143]]));
+  const deckHeight=1.2;
+  const stageBar={left:240,right:494,back:143,front:193};
+  const {left,right,back,front:downstage}=stageBar;
+  region('STAGE', ivory, deckHeight, [367,169], polygon([[337,108],[397,108],[397,back],[right,back],[right,downstage],[397,downstage],[397,309],[337,309],[337,downstage],[left,downstage],[left,back],[337,back]]));
   pair('A','B',[266,261],polygon([[213,212],[316,212],[325,222],[325,304],[320,309],[242,309],[222,294],[204,274],[202,230]]));
   pair('C1','E1',[206,376],[...polygon([[131,325],[216,325],[255,355],[255,447]]),['quadraticCurveTo',173,417,113,357]]);
   pair('C2','E2',[162,482],[...polygon([[89,418],[106,373]]),['quadraticCurveTo',169,432,255,463],...[[255,502],[227,533],[96,533],[89,518]].map(p=>['lineTo',...p])]);
@@ -221,8 +224,47 @@ const hallSeating = (() => {
     g.setIndex(indices);g.computeVertexNormals();
     return g;
   }
+  function buildStageScreen(T,pl,world,toM,redraw){
+    const [leftX,backZ]=toM(pl,...fraction(pl,stageBar.left,stageBar.back));
+    const [rightX,frontZ]=toM(pl,...fraction(pl,stageBar.right,stageBar.front));
+    const deckDepth=frontZ-backZ,halfWidth=(rightX-leftX)*.92/2;
+    const sag=deckDepth*.24,radius=(halfWidth**2+sag**2)/(2*sag);
+    const halfAngle=Math.asin(halfWidth/radius),arcWidth=2*radius*halfAngle;
+    const trim=.09,base=.32,faceWidth=arcWidth-2*trim,faceHeight=faceWidth*9/32;
+    const segments=64,thickness=.32;
+    const screen=new T.Group();
+    screen.name='커브드 와이드 LED 스크린';
+    screen.position.set((leftX+rightX)/2,deckHeight,backZ+thickness+.22);
+
+    // The audience is at +Z. Both wings curl downstage and the cabinet stands on the deck.
+    const footprint=new T.Shape();
+    for(let i=0;i<=segments;i++){
+      const a=(i/segments*2-1)*halfAngle,x=radius*Math.sin(a),z=radius*(1-Math.cos(a));
+      if(i===0)footprint.moveTo(x,-z);else footprint.lineTo(x,-z);
+    }
+    for(let i=segments;i>=0;i--){
+      const a=(i/segments*2-1)*halfAngle;
+      footprint.lineTo((radius+thickness)*Math.sin(a),(radius+thickness)*Math.cos(a)-radius);
+    }
+    footprint.closePath();
+    const shell=new T.ExtrudeGeometry(footprint,{depth:base+faceHeight+trim,bevelEnabled:false});
+    shell.rotateX(-Math.PI/2);
+    screen.add(new T.Mesh(shell,new T.MeshLambertMaterial({color:0x252629})));
+
+    const face=new T.PlaneGeometry(1,1,segments,1),vertices=face.attributes.position;
+    for(let i=0;i<vertices.count;i++){
+      const a=vertices.getX(i)*faceWidth/radius;
+      vertices.setXYZ(i,radius*Math.sin(a),base+(vertices.getY(i)+.5)*faceHeight,radius*(1-Math.cos(a))+.012);
+    }
+    vertices.needsUpdate=true;face.computeVertexNormals();
+    const image=new T.TextureLoader().load('media/stage-screen.webp',redraw);
+    image.encoding=T.sRGBEncoding;
+    const panel=new T.Mesh(face,new T.MeshBasicMaterial({map:image,toneMapped:false}));
+    panel.name='스크린 발광면';screen.add(panel);world.add(screen);
+  }
+
   // 단면과 상판 UV가 2D 도면과 같은 경로·같은 좌표 변환을 사용한다.
-  function build(T,pl,texture,world,{toM,fromM,mPerFrac}) {
+  function build(T,pl,texture,world,{toM,fromM,mPerFrac,redraw}) {
     const [fw,fh]=mPerFrac(pl);
     const top = new T.MeshBasicMaterial({map:texture});
     for(const r of regions) {
@@ -243,6 +285,7 @@ const hallSeating = (() => {
       const side=new T.MeshLambertMaterial({color:r.label==='FOH'?'#9c8864':r.color});
       world.add(new T.Mesh(geometry,[top,side]));
     }
+    buildStageScreen(T,pl,world,toM,redraw);
     buildChairs(T,pl,world,toM);
   }
   return {paint,build,heightAt,fraction,floor};

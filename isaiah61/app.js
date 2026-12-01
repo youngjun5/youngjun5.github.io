@@ -764,7 +764,7 @@ function build3D(X=PV){
   const tex=new T.TextureLoader().load(data,()=>dirty3(X));tex.anisotropy=8;
   const fg=new T.PlaneGeometry(fw,fh);fg.rotateX(-Math.PI/2);fg.translate((.5-(r.box[0]+r.box[2])/2)*fw,0,(.5-(r.box[1]+r.box[3])/2)*fh);
   G.world.add(new T.Mesh(fg,new T.MeshBasicMaterial({map:tex})));
-  if(pl.gen==='hall')hallSeating.build(T,pl,tex,G.world,{toM,fromM,mPerFrac});
+  if(pl.gen==='hall')hallSeating.build(T,pl,tex,G.world,{toM,fromM,mPerFrac,redraw:()=>dirty3(X)});
   if(pl.real){
     const H=r.H||15,w=r.w,d=r.h,t=.5,wallMat=new T.MeshLambertMaterial({color:0x94a3b8,transparent:true,opacity:pl.gen==='hall'?.045:.2,side:T.DoubleSide,depthWrite:false});
     [[w,t,0,-d/2],[w,t,0,d/2],[t,d,-w/2,0],[t,d,w/2,0]].forEach(([ww,dd,x,z])=>{const g=new T.BoxGeometry(ww,H,dd);g.translate(x,H/2,z);G.world.add(new T.Mesh(g,wallMat));});

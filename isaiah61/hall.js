@@ -7,7 +7,7 @@ const VenueView=(()=>{
       <header><div><span>ISAIAH 61</span><h2 id="hall-title">행사장 배치</h2></div><button type="button" class="hall-close" aria-label="공간 보기 닫기">×</button></header>
       <footer><div class="hall-views" aria-label="시점 선택"><button data-view="all" aria-pressed="true">전체</button><button data-view="platform" aria-pressed="false">무대</button><button data-view="floor" aria-pressed="false">무대 정면</button><button data-view="plan" aria-pressed="false">평면</button><button data-view="seats" aria-pressed="false">객석</button><button type="button" data-camera-mode aria-pressed="false">카메라 화각</button></div><div class="hall-zoom"><button data-scale="1.18" aria-label="모형 확대">＋</button><button data-scale=".85" aria-label="모형 축소">−</button></div></footer>
       <p class="hall-status" role="status">모형을 불러오는 중…</p></div><aside class="hall-camera-panel" aria-label="카메라 화각 미리보기" hidden></aside></div>
-      <details class="hall-info"><summary>배치 기준</summary><p>구역 크기와 단차는 도면 비율에 따른 추정값입니다.</p></details>`;
+      <details class="hall-info"><summary>배치 기준</summary><p>구역 크기와 단차는 도면 비율에 따른 추정값입니다.${details.pl.gen==='hall'?' 커브드 스크린은 무대 폭의 92%로 가정했습니다.':''}</p></details>`;
     dialog.querySelector('#hall-title').textContent=details.pl.name;
     if(context){
       const detail=document.createElement('p');detail.className='hall-context';detail.textContent=context;
@@ -31,7 +31,7 @@ const VenueView=(()=>{
     })();
   }
   function interactive(T,dialog,frame,view,details) {
-    const gl=document.createElement('canvas');gl.className='gl';frame.append(gl);
+    const gl=document.createElement('canvas');gl.className='gl';gl.classList.toggle('hall-plot',details.pl.gen==='hall');frame.append(gl);
     const X={stage:frame,gl,m3:document.createElement('div'),mode:'3d',plan:details.pl,
       th:{},nodim:true,pins:()=>details.pins,afterDraw:null};
     details.build(X);
@@ -40,10 +40,26 @@ const VenueView=(()=>{
     const preview=HallPrevis.mount(T,{dialog,frame,scene,model:world,paint,details,start:view==='cameras'||view==='lenses'});
     X.afterDraw=()=>{preview.beforeDraw(cam,frame.clientWidth,frame.clientHeight);preview.draw();};
     const zoneButtons=dialog.querySelectorAll('[data-view]');
+    const screen=world.getObjectByName('커브드 와이드 LED 스크린');
+    const screenBounds=screen&&new T.Box3().setFromObject(screen);
+    function fitScreen(){
+      const t=X.th,spot=new T.Vector3(t.tx,0,t.tz);
+      const direction=new T.Vector3().setFromSphericalCoords(1,t.phi,t.theta);
+      const right=new T.Vector3().crossVectors(cam.up,direction).normalize();
+      const up=new T.Vector3().crossVectors(direction,right);
+      const tanV=Math.tan(cam.fov*Math.PI/360),tanH=tanV*frame.clientWidth/Math.max(1,frame.clientHeight);
+      for(const x of [screenBounds.min.x,screenBounds.max.x])for(const y of [screenBounds.min.y,screenBounds.max.y])for(const z of [screenBounds.min.z,screenBounds.max.z]){
+        const p=new T.Vector3(x,y,z).sub(spot),depth=p.dot(direction);
+        t.dist=Math.max(t.dist,depth+1.14*Math.abs(p.dot(right))/tanH,depth+1.55*Math.abs(p.dot(up))/tanV);
+      }
+    }
     const select=id=>{
       Object.assign(X.th,reset);
       const t=details.target;
-      if(id==='platform'||id==='floor')Object.assign(X.th,{tx:t.x,tz:t.z,dist:id==='platform'?45:28,theta:.04,phi:id==='platform'?.78:1.14});
+      if(id==='platform'||id==='floor'){
+        Object.assign(X.th,{tx:t.x,tz:t.z,dist:id==='platform'?45:28,theta:.04,phi:id==='platform'?.78:1.14});
+        if(screenBounds)fitScreen();
+      }
       if(id==='seats')Object.assign(X.th,{tz:23,dist:76,phi:.73});
       if(id==='plan')Object.assign(X.th,{theta:0,phi:.006});
       if(X.seatMenu)X.seatMenu.value='';
