@@ -402,3 +402,11 @@ html[data-theme=light] .program-row,html[data-theme=light] .source-panel,html[da
 .previs-capture .fx3-controls{margin:12px auto 0}
 @media(min-width:721px){.previs-capture .fx3-grid{grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}.previs-capture .previs-monitor{width:min(100%,max(260px,calc((92dvh - 325px)*1.777778)))}}
 .fx3-hint{margin:0;font-size:12px;line-height:1.5;color:#bdc6c3}
+
+.desk-comments{grid-column:1/-1;scroll-margin-top:12px}
+.desk-comment{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:14px 0;border-top:1px solid var(--edge)}
+.desk-comment:last-child{padding-bottom:0}.desk-comment>div:first-child{min-width:0}
+.desk-comment h3{margin:0 0 5px;font-size:15px}.desk-comment p{margin:0;max-width:78ch;font-size:14px;line-height:1.65;white-space:pre-wrap;overflow-wrap:anywhere}
+.comment-response{margin-top:7px;padding-left:10px;border-left:2px solid var(--edge);color:var(--soft)}
+.comment-response strong{font-size:12px}.comment-actions{display:flex;gap:5px;flex-shrink:0}
+@media(max-width:600px){.desk-comment{flex-direction:column;gap:7px}.comment-actions{align-self:flex-end}}

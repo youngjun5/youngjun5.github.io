@@ -140,14 +140,27 @@ const snap=()=>JSON.stringify(S);
 function histPush(){const j=snap();if(j===H.c)return;if(H.c){H.u.push(H.c);if(H.u.length>100)H.u.shift();}H.r=[];H.c=j;}
 function save(){if(viewer)return;histPush();if(room){queueRoomSave();return;}persist();clearTimeout(pushT);setSt(DB?'wait':'');pushT=setTimeout(push,700);}
 const touch=it=>{it.u=now();return it;};
+function mergeRows(local=[],remote=[],deleted={}){
+  const rows=new Map();
+  for(const row of [...local,...remote]){
+    const old=rows.get(row.id);
+    if(!old||(row.u||0)>(old.u||0))rows.set(row.id,row);
+  }
+  return [...rows.values()].filter(row=>!(deleted[row.id]>=(row.u||0)));
+}
+function mergeProject(remote,deleted){
+  const local=S.proj,latest=(remote?.u||0)>(local.u||0)?remote:local;
+  if(!local.comments&&!remote?.comments)return latest;
+  return {...latest,comments:mergeRows(local.comments,remote?.comments,deleted)};
+}
 function mergeIn(rem){
   if(!rem||rem.schema!==2)return false;
   const before=JSON.stringify(S);
   const del={...(rem.del||{})};for(const k in S.del)del[k]=Math.max(del[k]||0,S.del[k]);
-  for(const c of COLS){const m=new Map();for(const it of [...(S[c]||[]),...(rem[c]||[])]){const o=m.get(it.id);if(!o||(it.u||0)>(o.u||0))m.set(it.id,it);}
-    S[c]=[...m.values()].filter(it=>!(del[it.id]>=(it.u||0)));}
+  for(const c of COLS)S[c]=mergeRows(S[c],rem[c],del);
+  S.proj=mergeProject(rem.proj,del);
   const cut=now()-30*864e5;for(const k in del)if(del[k]<cut)delete del[k];
-  S.del=del;if(((rem.proj||{}).u||0)>(S.proj.u||0))S.proj=rem.proj;
+  S.del=del;
   unifyTerms();
   const ch=JSON.stringify(S)!==before;if(ch){H.u=[];H.r=[];H.c=snap();}
   return ch;
@@ -199,12 +212,16 @@ function initSync(){
 /* 스냅샷 복원: 지워진 건 삭제 표시, 되살린/바뀐 건 새 시각을 줘서 동기화에서도 이기게 한다 */
 function restore(j){
   const T=JSON.parse(j),strip=o=>JSON.stringify({...o,u:0});
-  for(const c of COLS){
-    T[c]||=[];const cur=new Map(S[c].map(x=>[x.id,x])),out=[];
-    for(const id of cur.keys())if(!T[c].some(x=>x.id===id))S.del[id]=now();
-    for(const it of T[c]){const o=cur.get(it.id);if(o&&strip(o)===strip(it)){out.push(o);continue;}it.u=now();delete S.del[it.id];out.push(it);}
-    S[c]=out;
+  function restoreRows(current=[],wanted=[]){
+    const cur=new Map(current.map(x=>[x.id,x]));
+    for(const id of cur.keys())if(!wanted.some(x=>x.id===id))S.del[id]=now();
+    return wanted.map(it=>{
+      const old=cur.get(it.id);if(old&&strip(old)===strip(it))return old;
+      delete S.del[it.id];return touch(it);
+    });
   }
+  for(const c of COLS)S[c]=restoreRows(S[c],T[c]);
+  if(S.proj.comments||T.proj.comments)T.proj.comments=restoreRows(S.proj.comments,T.proj.comments);
   if(strip(S.proj)!==strip(T.proj))S.proj={...T.proj,u:now()};
 }
 function undoRedo(redo){
@@ -220,6 +237,10 @@ function undoRedo(redo){
 /* CRUD */
 function add(col,o){const it=touch({...o,id:uid()});S[col].push(it);save();return it;}
 function remove(col,id){
+  if(col==='comments'){
+    S.proj.comments=(S.proj.comments||[]).filter(c=>c.id!==id);
+    S.del[id]=now();touch(S.proj);save();return;
+  }
   if(col==='sched'){for(const song of S.songs.filter(o=>o.segment===id))S.del[song.id]=now();S.songs=S.songs.filter(o=>o.segment!==id);}
 
   S[col]=S[col].filter(x=>x.id!==id);S.del[id]=now();
@@ -948,7 +969,8 @@ function editPlan(){
 const zone=p=>(p.y<.34?'상단':p.y<.67?'중단':'하단')+'-'+(p.x<.34?'좌':p.x<.67?'중앙':'우');
 function textOf(tab){
   const n=V.day,L=[],head=t=>{L.push(`${S.proj.title} · ${S.proj.sub} — ${t}`);};
-  if(tab==='desk'){const {cue,next,day}=liveInfo();head('감독 데스크 · DAY '+n);L.push('현재 큐 · '+(cue?.title||'시작 대기'),'다음 큐 · '+(next?.title||'없음'),...recentDeskCalls(day).map(l=>l.time+' '+l.type+' '+l.text));}
+  if(tab==='desk'){const {cue,next,day}=liveInfo();head('감독 데스크 · DAY '+n);L.push('현재 큐 · '+(cue?.title||'시작 대기'),'다음 큐 · '+(next?.title||'없음'),...recentDeskCalls(day).map(l=>l.time+' '+l.type+' '+l.text));
+    if(S.proj.comments?.length){L.push('','[현장 코멘트]');for(const c of S.proj.comments)L.push(...[c.topic,c.text,c.response&&'대응 아이디어 · '+c.response,''].filter(x=>x!=null));}}
   if(tab==='call'){const d=dayRec(n);head(`CALL SHEET  DAY ${n}/3${V.part?' '+V.part:''}  ${dateStr(n)}`);
     {const wk=working(n),ab=S.crew.filter(c=>!wk.includes(c));L.push(`장소: ${esc(S.proj.venue||VENUE)}`);L.push(`총원 ${S.crew.length} · 현재원 ${wk.length} · 불참 ${ab.length}${ab.length?' ('+ab.map(c=>c.name||'이름 없음').join(', ')+')':''}`);}
     const ses=S.sched.filter(s=>s.day===n&&(!V.part||partOfTime(s.start)===V.part)).sort(byStart);if(ses.length){L.push('','[일정]');for(const s of ses){const t=byId(S.teams,s.team);L.push(`${s.start||'--:--'}${s.end?'~'+s.end:''}  [${s.kind}] ${s.title}${t?' <'+(t.name||'팀')+'>':''}${s.place?' @'+s.place:''}${s.who?' / '+s.who:''}${s.note?' ('+s.note+')':''}`);if(t)L.push('    '+teamMem(t.id).map(m=>`${m.part?m.part+' ':''}${m.name}`).join(' · '));}}
@@ -1191,6 +1213,35 @@ function setupEventArt(){
   playbackLabel();cinema(false);
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play();
 }
+function deskComments(){
+ const rows=S.proj.comments||[];
+ const items=rows.map(c=>`<article class="desk-comment" data-comment-id="${esc(c.id)}">
+   <div>${c.topic?`<h3>${esc(c.topic)}</h3>`:''}<p>${esc(c.text)}</p>
+   ${c.response?`<div class="comment-response"><strong>대응 아이디어</strong><p>${esc(c.response)}</p></div>`:''}</div>
+   ${viewer?'':`<div class="comment-actions noprint"><button class="chip" data-edit-comment="${esc(c.id)}">수정</button><button class="chip" data-del="comments" data-id="${esc(c.id)}" aria-label="코멘트 삭제">삭제</button></div>`}
+ </article>`).join('');
+ return `<section id="desk-comments" class="detail-list desk-comments" tabindex="-1" aria-label="현장 코멘트">${panel('현장 코멘트',viewer?'':cmd('new-comment','＋ 코멘트 작성'))}
+ ${items||'<p class="quiet">아직 등록된 코멘트가 없습니다.</p>'}</section>`;
+}
+function editDeskComment(comment){
+ const original={...comment};
+ const m=showForm(comment?'현장 코멘트 수정':'현장 코멘트 작성',
+  field('구간 또는 주제 (선택)','topic',original.topic,'text',false)+
+  `<label class="fld"><span>코멘트</span><textarea class="in" name="text" required rows="4">${esc(original.text)}</textarea></label>
+   <label class="fld"><span>대응 아이디어 (선택)</span><textarea class="in" name="response" rows="3">${esc(original.response)}</textarea></label>`,f=>{
+   if(viewer)throw Error('편집 권한이 필요합니다.');
+   const values=Object.fromEntries(['topic','text','response'].map(k=>[k,f.get(k).trim()]));
+   if(!values.text)throw Error('코멘트를 입력하세요.');
+   const rows=(S.proj.comments ||= []);
+   if(comment){
+     const current=byId(rows,original.id);if(!current)throw Error('팀에서 이 코멘트를 삭제했습니다.');
+     for(const key of Object.keys(values))if(values[key]!==(original[key]??''))current[key]=values[key];
+     touch(current);
+   }else rows.unshift(touch({id:crypto.randomUUID(),...values}));
+   touch(S.proj);save();render();
+  });
+ m.box.querySelector('[name="text"]').focus();
+}
 function renderDesk(main){
  const {day,cue,next,cams}=liveInfo();
  const button=(action,label,style='')=>viewer?'':cmd(action,label,style);
@@ -1203,9 +1254,9 @@ function renderDesk(main){
    </section><div data-desk-details></div></div>`;
  }
  $('.scene-head',main).innerHTML=`<h1>${esc(S.proj.title)}</h1><p>${esc(S.proj.venue||VENUE)}</p><p class="event-date">${esc(dateStr(V.day))}</p>`;
- $('.locator',main).innerHTML=`<button class="hall-entry" data-hall="all"><span>${esc(planNow()?.name||'행사장')}</span><strong>공간 3D 보기 ↗</strong></button>${lensCheckButton()}<details class="hall-floor" ${V.floorOpen?'open':''}><summary>카메라 배치도</summary>${floorDiagram(cams,day)}${button('plot','배치 편집 ↗','map-open')}</details>`;
+ $('.locator',main).innerHTML=`<button class="hall-entry" data-hall="all"><span>${esc(planNow()?.name||'행사장')}</span><strong>공간 3D 보기 ↗</strong></button>${lensCheckButton()}<button type="button" class="loc-3d noprint" data-jump-comments>현장 코멘트</button><details class="hall-floor" ${V.floorOpen?'open':''}><summary>카메라 배치도</summary>${floorDiagram(cams,day)}${button('plot','배치 편집 ↗','map-open')}</details>`;
  $('.telemetry',main).innerHTML=`<div><dt>현장 시각</dt><dd id="clk">${clockText()}</dd></div>${meter('다음 큐',next?.title||'없음')}${meter('다음 큐 시작',next?.start||'—')}`;
- $('[data-desk-details]',main).innerHTML=`${performancePanel(cue)}<div class="field-details"><section class="detail-list">${panel('카메라 배정',button('camera','배정 수정 ↗'))}<div class="opslist">${cams.map(c=>`<div class="oprow"><b class="camnum">C${String(c.no).padStart(2,'0')}</b><div><strong>${esc(c.shot||'샷 미지정')}</strong><small>${esc(c.pos||rigTxt(c))} · ${esc(opOf(c)?.name||'담당 미정')}</small></div>${cameraLink(c)}</div>`).join('')||'<p class="quiet">카메라 탭에서 등록하세요.</p>'}</div></section>
+ $('[data-desk-details]',main).innerHTML=`${performancePanel(cue)}<div class="field-details">${deskComments()}<section class="detail-list">${panel('카메라 배정',button('camera','배정 수정 ↗'))}<div class="opslist">${cams.map(c=>`<div class="oprow"><b class="camnum">C${String(c.no).padStart(2,'0')}</b><div><strong>${esc(c.shot||'샷 미지정')}</strong><small>${esc(c.pos||rigTxt(c))} · ${esc(opOf(c)?.name||'담당 미정')}</small></div>${cameraLink(c)}</div>`).join('')||'<p class="quiet">카메라 탭에서 등록하세요.</p>'}</div></section>
  <section class="detail-list">${panel('현장 지시',button('note','＋ 지시 등록'))}${day.notes?`<p class="notice"><b>공지</b> ${esc(day.notes)}</p>`:''}${log.map(l=>`<div class="logrow"><time>${esc(l.time)}</time><b>${esc(l.type)}</b><span>${esc(l.text)}</span></div>`).join('')||'<p class="quiet">등록한 지시와 큐 전환 기록이 여기에 표시됩니다.</p>'}</section></div>`;
 }
 function record(type,text){
@@ -1247,9 +1298,10 @@ function deskAction(a){
  if(viewer)return;const {day,next}=liveInfo();
  if(a==='advance'&&next){day.cue=next.id;finish('큐 진행',next.title);}
  if(a==='delay')shiftSchedule();if(a==='cue')quickCue();if(a==='camera')quickCamera();if(a==='plot'){V.tab='plot';render();}
+ if(a==='new-comment')editDeskComment();
  if(a==='note')showForm('현장 지시 등록','<label class="fld"><span>전체 촬영팀에게 표시할 내용</span><textarea name="text" class="in" required maxlength="400" rows="3" placeholder="예: 2번 카메라, 연단 우측으로 이동"></textarea></label>',f=>{const t=f.get('text').trim();if(!t)throw Error('지시 내용을 입력하세요.');finish('감독 지시',t);},'팀에 표시');
 }
-function lockFields(main){main.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=!el.matches('[data-hall],[data-cs3],[data-cvz],[data-song-view],[data-source-view],.seat-menu'));}
+function lockFields(main){main.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=!el.matches('[data-hall],[data-cs3],[data-cvz],[data-song-view],[data-source-view],[data-jump-comments],.seat-menu'));}
 function wireDesk(){
  $('#main').addEventListener('toggle',e=>{if(e.target.matches('.hall-floor')&&e.target.isConnected)V.floorOpen=e.target.open;},true);
  document.addEventListener('click',e=>{
@@ -1261,8 +1313,13 @@ function wireDesk(){
  if(room)$('.brand').href=editorKey?editURL(room,editorKey):roomURL(room,viewing);
  else if(sharedField)$('.brand').href=fieldURL(sharedField);
  $('#main').addEventListener('click',e=>{
+   if(e.target.closest('[data-jump-comments]')){
+     const section=$('#desk-comments');section.focus({preventScroll:true});section.scrollIntoView({block:'start'});return;
+   }
    const btn=e.target.closest('[data-act]');
    if(viewer)return;
+   const edit=e.target.closest('[data-edit-comment]');
+   if(edit){const c=byId(S.proj.comments||[],edit.dataset.editComment);if(c)editDeskComment(c);return;}
    if(btn)deskAction(btn.dataset.act);
    if(e.target.closest('[data-new-source]'))showForm('행사 자료 추가',field('자료명','name')+field('자료 주소','url','','url'),f=>{const url=safeURL(f.get('url'));if(!url)throw Error('HTTPS 주소를 입력하세요.');add('sources',{name:f.get('name').trim(),url});render();});
    if(e.target.closest('[data-new-song]')){
@@ -1356,8 +1413,8 @@ function mergeRoom(rem){
   if(baseDoc){const merged=CueSync.merge(baseDoc,S,rem);S=merged.doc;if(merged.conflicts)toast('같은 항목의 동시 수정은 마지막 저장 내용을 반영합니다.',3500);return;}
   // Compatibility with unsent edits cached before field-level rebasing existed.
   const tomb={...S.del};for(const [k,v] of Object.entries(rem.del||{}))tomb[k]=Math.max(tomb[k]||0,v);
-  for(const c of COLS){const m=new Map();for(const it of [...(S[c]||[]),...(rem[c]||[])]){const other=m.get(it.id);if(!other||(it.u||0)>(other.u||0))m.set(it.id,it);}S[c]=Array.from(m.values()).filter(it=>!(it.id in tomb && tomb[it.id]>=(it.u||0)));}
-  S.del=tomb;if((rem.proj.u||0)>(S.proj.u||0))S.proj=rem.proj;
+  for(const c of COLS)S[c]=mergeRows(S[c],rem[c],tomb);
+  S.del=tomb;S.proj=mergeProject(rem.proj,tomb);
 }
 async function pollRoom(){
  if(!room||sending||polling||sharingBusy)return;if(pending&&!viewer){void pushRoom();return;}
@@ -1558,7 +1615,7 @@ function boot(){
     const ad=e.target.closest('[data-add]');if(ad){addRow(ad.dataset.add,ad);return;}
     const dl=e.target.closest('[data-del]');
     if(dl){
-      if(!dl.classList.contains('arm')){dl.classList.add('arm');dl.textContent='삭제';setTimeout(()=>{if(dl.isConnected){dl.classList.remove('arm');dl.innerHTML=ic('x',16);}},2200);return;}
+      if(!dl.classList.contains('arm')){const label=dl.innerHTML;dl.classList.add('arm');dl.textContent=dl.dataset.del==='comments'?'삭제 확인':'삭제';setTimeout(()=>{if(dl.isConnected){dl.classList.remove('arm');dl.innerHTML=label;}},2200);return;}
       remove(dl.dataset.del,dl.dataset.id);render();return;
     }
     const tg=e.target.closest('[data-tg]');
