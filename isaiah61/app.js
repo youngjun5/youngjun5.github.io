@@ -540,7 +540,16 @@ function buildPV(){
   PV.stage.addEventListener('pointerdown',markDown);
   PV.tray.addEventListener('pointerdown',trayDown);
   PV.insp.addEventListener('click',inspClick);
-  PV.insp.addEventListener('input',e=>{let p=byId(S.pins,V.sel);if(!p)return;const s=e.target.dataset.s;if(s&&V.part&&!p.part){p=ownPin(p);V.sel=p.id;}if(!s)return;const v=Number(e.target.value);p[s]=(s==='rot'||s==='fov'||s==='w'||s==='d'||s==='h')?v:v/100;renderMarks();});
+  PV.insp.addEventListener('input',e=>{
+    const key=e.target.dataset.s;let p=byId(S.pins,V.sel);if(!p||!key)return;
+    p=ownPin(p);V.sel=p.id;
+    const value=e.target.valueAsNumber;p[key]=key==='rng'?value/100:value;
+    if(key==='fov'){
+      $('[data-plot-angle]',PV.insp).value=value+'°';
+      $('[data-i="auto-fov"]',PV.insp).disabled=false;
+    }
+    renderMarks();
+  });
   PV.insp.addEventListener('input',e=>{if(e.target.dataset.nm===undefined)return;let p=byId(S.pins,V.sel);if(!p)return;if(V.part&&!p.part){p=ownPin(p);V.sel=p.id;}p.name=e.target.value;renderMarks();});
   PV.insp.addEventListener('change',()=>{const p=byId(S.pins,V.sel);if(p){touch(p);save();}});
   new ResizeObserver(()=>{if(!PV.el.isConnected)return;if(PV.fitFor&&!PV.z0)fit();resize3D();}).observe(PV.stage);
@@ -668,14 +677,19 @@ function renderInsp(){
     <div class="r"><label class="sl">가로<input type="range" min="1" max="80" value="${p.w||10}" data-s="w"></label><label class="sl">세로<input type="range" min="1" max="60" value="${p.d||10}" data-s="d"></label></div>
     <div class="r"><label class="sl">높이<input type="range" min="0" max="15" step=".5" value="${p.h==null?3:p.h}" data-s="h"></label><label class="sl">${ic('rot',16)}<input type="range" min="0" max="359" value="${p.rot||0}" data-s="rot"></label></div>${loc}`;return;}
   if(p.kind==='crew'){const c=crewOf(p.ref)||{};PV.insp.innerHTML=`<div class="r"><div style="flex:1;min-width:0"><b>${esc(c.name)}</b>${loc}</div>${c.phone?`<a class="ib" href="tel:${esc(c.phone)}">${esc(c.phone)}</a>`:''}${close}</div>`;return;}
-  const c=byId(S.cams,p.ref)||{},op=opOf(c),rig=rig0(c),eq=gearNames(c);
+  const c=byId(S.cams,p.ref)||{},op=opOf(c),eq=gearNames(c),angle=Number(cameraFov(p).toFixed(1));
   PV.insp.innerHTML=`<div class="r"><div style="flex:1;min-width:0"><b>CAM ${esc(c.no)}</b> <span style="color:var(--soft)">${esc(rigTxt(c))}${c.shot?' · '+esc(c.shot):''}${op?' · '+esc(op.name):''}</span>${loc}</div>${close}</div>
   ${eq.length?`<div class="eq">${eq.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:''}
-  <div class="r"><label class="sl">${ic('rot',16)}<input type="range" min="0" max="359" value="${p.rot||0}" data-s="rot"></label><label class="sl">${ic('fov',16)}<input type="range" min="10" max="140" value="${p.fov==null?RIGF[rig]:p.fov}" data-s="fov"></label><label class="sl">${ic('dist',16)}<input type="range" min="5" max="70" value="${Math.round((p.rng==null?.22:p.rng)*100)}" data-s="rng"></label></div>`;
+  <div class="r"><label class="sl">${ic('rot',16)}방향<input type="range" min="0" max="359" value="${p.rot||0}" data-s="rot"></label><label class="sl">${ic('dist',16)}거리<input type="range" min="5" max="70" value="${Math.round((p.rng==null?.22:p.rng)*100)}" data-s="rng"></label></div>
+  <div class="r"><label class="sl">배치도 화각<input type="range" min="0.1" max="${Math.max(140,Math.ceil(angle))}" step=".1" value="${angle}" aria-label="배치도 가로 화각" data-s="fov"></label><output data-plot-angle style="min-width:5ch;text-align:right;font-variant-numeric:tabular-nums">${angle}°</output><button type="button" class="chip" data-i="auto-fov" ${p.fov==null?'disabled':''}>자동 화각</button></div>`;
 }
 function inspClick(e){
   const sw=e.target.closest('[data-col]');if(sw){let p=byId(S.pins,V.sel);if(p){p=ownPin(p);V.sel=p.id;p.col=Number(sw.dataset.col);touch(p);save();render();}return;}
   const i=e.target.closest('[data-i]');if(!i)return;
+  if(i.dataset.i==='auto-fov'){
+    const selected=byId(S.pins,V.sel);if(selected?.kind!=='cam')return;
+    const p=ownPin(selected);V.sel=p.id;delete p.fov;touch(p);save();render();return;
+  }
   if(i.dataset.i==='dup'){const p=byId(S.pins,V.sel);if(p){const q=add('pins',{...p,of:undefined,hide:undefined,part:V.part||p.part||'',ref:'a'+uid(),x:clamp(p.x+.02,0,1),y:clamp(p.y+.02,0,1)});V.sel=q.id;save();render();}return;}
   if(i.dataset.i==='close'){V.sel=null;render();}
   if(i.dataset.i==='del'){const p=byId(S.pins,V.sel);if(p){delPin(p);V.sel=null;save();render();}}
@@ -1006,7 +1020,13 @@ function hallLink(place='',context='',label='3D 보기',venue=S.proj.venue||VENU
 }
 function cameraLenses(c){return (c?.gear||[]).map(id=>byId(S.gear,id)).filter(g=>g&&g.cat==='렌즈');}
 function cameraOptics(c,p){return CameraOptics.initial(c?.optics,cameraLenses(c),p?.fov);}
-function cameraFov(p){const c=byId(S.cams,p.ref);return isHallPlan(byId(S.plans,p.plan))||c?.optics?CameraOptics.angles(cameraOptics(c,p)).horizontal:(p.fov??RIGF[rig0(c)]??40);}
+// 각 배치의 수동 화각이 없을 때만 렌즈 또는 리그의 기본 화각을 사용한다.
+function cameraFov(p){
+  const angle=Number(p.fov);
+  if(angle>0&&angle<180)return angle;
+  const c=byId(S.cams,p.ref);
+  return isHallPlan(byId(S.plans,p.plan))||c?.optics?CameraOptics.angles(cameraOptics(c,p)).horizontal:(RIGF[rig0(c)]??40);
+}
 function lensCheckButton(){
   return planNow()?'<button type="button" class="loc-3d noprint" data-hall="lenses">렌즈별 화각 · FX3 노출</button>':'';
 }
@@ -1035,8 +1055,11 @@ function hallData(requestedCamera=''){
 function saveCameraPreview(pinId,settings){
  const c=byId(S.cams,settings.ref);let p=byId(S.pins,pinId);
  if(viewer||!c||!p||p.ref!==c.id)return false;
- p=ownPin(p);if(V.sel===pinId)V.sel=p.id;p.rot=settings.rot;p.cameraView={height:settings.height,tilt:settings.tilt};touch(p);
- c.optics={...CameraOptics.normalize(settings),lensId:settings.lensId||''};c.exposure=FX3.normalize(settings.exposure);touch(c);
+ const previous=cameraOptics(c,p),optics={...CameraOptics.normalize(settings),lensId:settings.lensId||''};
+ p=ownPin(p);if(V.sel===pinId)V.sel=p.id;
+ if(previous.focal!==optics.focal||previous.sensorWidth!==optics.sensorWidth||previous.lensId!==optics.lensId)delete p.fov;
+ p.rot=settings.rot;p.cameraView={height:settings.height,tilt:settings.tilt};touch(p);
+ c.optics=optics;c.exposure=FX3.normalize(settings.exposure);touch(c);
  finish('촬영 프리뷰',`CAM ${c.no} · ${c.optics.focal}mm 설정`);
  return {id:p.id};
 }
