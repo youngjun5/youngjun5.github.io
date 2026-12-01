@@ -228,13 +228,15 @@ const hallSeating = (() => {
     const [leftX,backZ]=toM(pl,...fraction(pl,stageBar.left,stageBar.back));
     const [rightX,frontZ]=toM(pl,...fraction(pl,stageBar.right,stageBar.front));
     const deckDepth=frontZ-backZ,halfWidth=(rightX-leftX)*.92/2;
-    const sag=deckDepth*.24,radius=(halfWidth**2+sag**2)/(2*sag);
+    // The tips sweep downstage around a roughly 60° arc across the stage bar.
+    const sag=deckDepth*.62,radius=(halfWidth**2+sag**2)/(2*sag);
     const halfAngle=Math.asin(halfWidth/radius),arcWidth=2*radius*halfAngle;
-    const trim=.09,base=.32,faceWidth=arcWidth-2*trim,faceHeight=faceWidth*9/32;
+    const trim=.09,base=.32,faceWidth=arcWidth-2*trim,faceHeight=faceWidth/4.5;
     const segments=64,thickness=.32;
     const screen=new T.Group();
     screen.name='커브드 와이드 LED 스크린';
-    screen.position.set((leftX+rightX)/2,deckHeight,backZ+thickness+.22);
+    // The rear extension of the T-stage supports the centre cabinet behind the stage bar.
+    screen.position.set((leftX+rightX)/2,deckHeight,backZ+.12);
 
     // The audience is at +Z. Both wings curl downstage and the cabinet stands on the deck.
     const footprint=new T.Shape();
