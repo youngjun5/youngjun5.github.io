@@ -344,6 +344,7 @@ html[data-theme=light] .program-row,html[data-theme=light] .source-panel,html[da
   body.poster-desk::before,.poster-desk .event-field::before,.poster-desk .event-field::after {display:none}
   .event-art {position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;opacity:.48;background:#151414 url(media/amber-glass-4k.webp?v=20261201-tone) center / cover}
   .event-art video {display:block;width:100%;height:100%;object-fit:cover}
+  .event-art::after {content:"";position:absolute;inset:0;pointer-events:none;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);opacity:.30}
   .event-lettering {position:absolute;opacity:.28;transform:scale(.9);inset:clamp(98px,13svh,160px) 4vw clamp(190px,25svh,265px) calc(var(--rail) + 4vw);
     width:calc(100% - var(--rail) - 8vw);height:calc(100% - clamp(98px,13svh,160px) - clamp(190px,25svh,265px));object-fit:contain}
   .mast,.poster-desk .mast,.tabs,body[data-tab=desk] .tabs,.tool-list,.ov .box {background:var(--solid);backdrop-filter:none;-webkit-backdrop-filter:none}
