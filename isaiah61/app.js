@@ -1109,8 +1109,7 @@ function floorDiagram(cams,day){
  return `<svg class="floor" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(pl.name)} 카메라 배치도"><defs><pattern id="draftGrid" patternUnits="userSpaceOnUse" width="24" height="24"><path d="M0 3V0h3" fill="none" stroke="#fff" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="#000"/><rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="url(#draftGrid)" stroke="#fff"/>${custom?`<image x="${ox}" y="${oy}" width="${pw}" height="${ph}" href="${esc(custom)}"/>`:''}${shapes}${markers}</svg>`;
 }
 function deskView(){
- const {day,rows,cue,next,cams}=liveInfo();
- const activeIndex=cue?rows.indexOf(cue)+1:0;
+ const {day,cue,next,cams}=liveInfo();
  const button=(action,label,style='')=>viewer?'':cmd(action,label,style);
  const log=recentDeskCalls(day).reverse();
  const meter=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
@@ -1118,8 +1117,6 @@ function deskView(){
  return `<div class="workspace"><section class="field event-field" aria-label="촬영 감독 데스크">
   <div class="scene-head"><h1>${esc(S.proj.title)}</h1><p>${esc(S.proj.venue||VENUE)}</p><p class="event-date">${esc(dateStr(V.day))}</p></div>
   <aside class="locator"><button class="hall-entry" data-hall="all"><span>${esc(planNow()?.name||'행사장')}</span><strong>공간 3D 보기 ↗</strong></button><details class="hall-floor" ${V.floorOpen?'open':''}><summary>카메라 배치도</summary>${floorDiagram(cams,day)}${button('plot','배치 편집 ↗','map-open')}</details></aside>
-  <div class="subject"><div class="field-tag">현재 큐 <span class="cue-index">${String(activeIndex).padStart(2,'0')} / ${String(rows.length).padStart(2,'0')}</span></div><h2>${esc(cue?.title||'시작 대기')}</h2><p class="duration">${cue?.place?esc(cue.place)+' '+hallLink(cue.place,cue.title)+' · ':''}${cue?esc([cue.start,cue.end].filter(Boolean).join(' — ')||'순서 진행 · 세부 시각 미정'):''}</p>${cue?.note?`<p class="cue-note">${esc(cue.note)}</p>`:''}${cue?cueSignals(cue):''}</div>
-  ${viewer?'':`<div class="scene-menu">${next?button('advance','다음 큐 진행 <span>→</span>','active'):''}${button('cue','큐 수정 <span>↗</span>')}${button('delay','시간 조정 <span>↗</span>')}${button('note','현장 지시 <span>＋</span>')}</div>`}
   <dl class="telemetry"><div><dt>현장 시각</dt><dd id="clk">${clockText()}</dd></div>${meter('다음 큐',next?.title||'없음')}${meter('다음 큐 시작',next?.start||'—')}</dl>
  </section>${performancePanel(cue)}<div class="field-details"><section class="detail-list">${panel('카메라 배정',button('camera','배정 수정 ↗'))}<div class="opslist">${cams.map(c=>`<div class="oprow"><b class="camnum">C${String(c.no).padStart(2,'0')}</b><div><strong>${esc(c.shot||'샷 미지정')}</strong><small>${esc(c.pos||rigTxt(c))} · ${esc(opOf(c)?.name||'담당 미정')}</small></div>${cameraLink(c)}</div>`).join('')||'<p class="quiet">카메라 탭에서 등록하세요.</p>'}</div></section>
  <section class="detail-list">${panel('현장 지시',button('note','＋ 지시 등록'))}${day.notes?`<p class="notice"><b>공지</b> ${esc(day.notes)}</p>`:''}${log.map(l=>`<div class="logrow"><time>${esc(l.time)}</time><b>${esc(l.type)}</b><span>${esc(l.text)}</span></div>`).join('')||'<p class="quiet">등록한 지시와 큐 전환 기록이 여기에 표시됩니다.</p>'}</section></div></div>`;

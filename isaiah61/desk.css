@@ -74,8 +74,8 @@ body[data-tab=desk] .tabs{position:absolute;z-index:2;top:62px;left:14px;width:v
   .event-field {
     background:transparent; display:grid;
     grid-template-columns:minmax(0,1fr) minmax(146px,240px);
-    grid-template-rows:auto 1fr auto auto;
-    grid-template-areas:"head map" "cue cue" "menu menu" "meters meters";
+    grid-template-rows:auto auto;
+    grid-template-areas:"head map" "meters meters";
     gap:18px 4vw;padding:clamp(24px,4vh,40px) 3vw 24px calc(var(--rail) + 42px);
   }
   .event-field:before {background:linear-gradient(90deg,#120e1080,transparent 52%),linear-gradient(0deg,#110d11bf,transparent 42%)}
@@ -327,10 +327,7 @@ html[data-theme=light] .program-row,html[data-theme=light] .source-panel,html[da
 .seating .world img,.mini.seating img,.seating canvas.gl{filter:none}
 
 @media screen{
-  .poster-desk .event-field{height:auto;min-height:clamp(420px,54svh,600px);background:radial-gradient(ellipse at 86% 0,#292a2e,#151518 67%)}
+  .poster-desk .event-field{height:auto;min-height:0;background:radial-gradient(ellipse at 86% 0,#292a2e,#151518 67%)}
   .event-field .hall-entry{min-height:82px}
-}
-@media screen and (max-width:720px){
-  .poster-desk .event-field{min-height:390px}
 }
 .hall-frame .seat-menu{top:62px}
