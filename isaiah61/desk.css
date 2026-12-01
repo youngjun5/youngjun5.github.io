@@ -337,34 +337,51 @@ html[data-theme=light] .program-row,html[data-theme=light] .source-panel,html[da
 .previs-focal-presets button{flex:0 1 auto;min-width:48px}
 .previs-form .previs-reference{display:flex;align-items:center;gap:8px}.previs-form .previs-reference input{width:16px;height:16px;min-height:0;margin:0}
 
-@media screen {
-  .poster-desk .event-field {
-    grid-template-columns:minmax(0,2.4fr) minmax(190px,1fr);
-    grid-template-rows:auto 1fr auto;
-    grid-template-areas:"film head" "film map" "meters meters";
-    padding:clamp(16px,2.4vw,38px);gap:16px clamp(18px,2.5vw,36px);
-    max-height:none;
-  }
-  .desk-film {position:relative;grid-area:film;align-self:start;overflow:hidden;background:#20140e;border-radius:12px}
-  .desk-film video {display:block;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain}
-  .event-field .scene-head,.event-field .locator {min-width:0}
-  .event-field .locator {justify-self:start;max-width:320px}
-}
-@media screen and (max-width:720px) {
-  .poster-desk .event-field {
-    grid-template-columns:minmax(0,1fr) minmax(104px,36%);
-    grid-template-rows:auto auto auto;
-    grid-template-areas:"film film" "head map" "meters meters";
-    padding:12px;gap:14px 12px;
-  }
-  .desk-film {border-radius:8px}
-}
 
-.desk-film button {position:absolute;bottom:4px;width:36px;height:36px;display:grid;place-items:center;border:0;background:#201712;color:#f9f2e7;border-radius:50%;cursor:pointer}
-.desk-film button:focus-visible {outline:2px solid #fff;outline-offset:1px}
-.desk-film [data-film-toggle]{left:5px}
-.desk-film [data-film-expand]{right:5px}
-.desk-film [data-film-toggle]::before{content:"";width:0;height:0;border-block:5px solid transparent;border-left:8px solid currentColor;margin-left:2px}
-.desk-film [data-film-toggle].playing::before{box-sizing:border-box;width:9px;height:10px;border:0;border-inline:3px solid currentColor;margin:0}
-.desk-film:fullscreen {width:100%;height:100%;background:#0c0908;border-radius:0}
-.desk-film:fullscreen video {width:100%;height:100%;object-fit:contain}
+/* The artwork is a sibling of the app, outside every scroll and tab container. */
+@media screen {
+  body,body.poster-desk {isolation:isolate;background:#26170f}
+  body.poster-desk::before,.poster-desk .event-field::before,.poster-desk .event-field::after {display:none}
+  .event-art {position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;background:#26170f url(media/amber-glass-4k.webp) center / cover}
+  .event-art video {display:block;width:100%;height:100%;object-fit:cover}
+  .event-lettering {position:absolute;inset:clamp(98px,13svh,160px) 4vw clamp(190px,25svh,265px) calc(var(--rail) + 4vw);
+    width:calc(100% - var(--rail) - 8vw);height:calc(100% - clamp(98px,13svh,160px) - clamp(190px,25svh,265px));object-fit:contain}
+  .mast,.poster-desk .mast,.tabs,body[data-tab=desk] .tabs,.tool-list,.ov .box {background:var(--solid);backdrop-filter:none;-webkit-backdrop-filter:none}
+  .art-controls {display:flex;gap:3px}
+  .art-controls button {height:32px;width:32px;display:grid;place-items:center;border:1px solid var(--edge);border-radius:9px;color:var(--ink);background:var(--solid);cursor:pointer}
+  .art-controls [data-film-toggle]::before{content:"";width:0;height:0;border-block:5px solid transparent;border-left:8px solid currentColor;margin-left:2px}
+  .art-controls [data-film-toggle].playing::before{box-sizing:border-box;width:9px;height:10px;border:0;border-inline:3px solid currentColor;margin:0}
+  .art-controls [data-film-expand][aria-pressed=true]{background:var(--ink);color:var(--solid)}
+  .poster-desk .workspace,.poster-desk .bar,.poster-desk .field-details {background:transparent}
+  .poster-desk .event-field {display:flex;align-items:flex-end;min-height:calc(100svh - 96px);height:auto;max-height:none;padding:18px clamp(16px,2.5vw,40px);background:transparent}
+  .desk-overview {display:grid;grid-template-columns:minmax(150px,1fr) minmax(160px,1fr) minmax(168px,250px);grid-template-areas:"head meters map";align-items:center;gap:clamp(10px,2vw,28px);width:100%;padding:14px 18px;border:1px solid #50463c;border-radius:14px;background:#1c1917;color:#fbf5e7}
+  .event-field .scene-head {align-self:center;min-width:0;text-shadow:none}
+  .event-field .scene-head h1{font-size:clamp(22px,2.5vw,38px);margin:0 0 4px}
+  .event-field .locator {align-self:center;width:100%;background:#272320;border-color:#584e44;backdrop-filter:none}
+  .event-field .hall-entry {min-height:0;gap:5px;border:0;color:#fffaf0;background:#332e29}
+  .event-field .telemetry {align-self:center;gap:15px;flex-wrap:wrap;padding:0;border:0}
+  .poster-desk [data-desk-details] {margin:0 clamp(16px,2.5vw,40px) 20px}
+  .poster-desk .detail-list,.poster-desk .performance-panel {background:var(--solid);backdrop-filter:none}
+  .poster-desk .field-details {padding:0;gap:14px}
+  body:not([data-tab=desk]) main,body:not([data-tab=desk]) .bar {margin:0 clamp(10px,2vw,32px);background:var(--solid);border:1px solid var(--edge)}
+  body:not([data-tab=desk]) .bar {margin-top:12px;padding:8px 12px;border-bottom:0;border-radius:14px 14px 0 0}
+  body:not([data-tab=desk]) main {margin-bottom:12px;border-radius:0 0 14px 14px}
+  .hall-dialog::backdrop,.previs-capture::backdrop,.ov {background:#100c084d;backdrop-filter:none;-webkit-backdrop-filter:none}
+  body.art-cinema .app,body.art-cinema .mast>*:not(.art-controls){display:none}
+  body.art-cinema .mast {position:fixed;top:12px;right:12px;background:transparent;border:0;padding:0;height:auto}
+  body.art-cinema .event-lettering{inset:7% 6%;width:88%;height:86%}
+}
+@media screen and (max-width:720px){
+  .event-lettering{inset:94px 3vw clamp(210px,29svh,280px);width:94vw;height:calc(100% - 94px - clamp(210px,29svh,280px))}
+  .poster-desk .event-field{min-height:calc(100svh - 93px);padding:12px}
+  .desk-overview{grid-template-columns:minmax(0,1fr) minmax(110px,40%);grid-template-areas:"head map" "meters meters";padding:12px;gap:10px}
+  .event-field .telemetry {padding-top:8px;border-top:1px solid #584e44}
+  .poster-desk [data-desk-details]{margin:0 12px 16px}
+  .art-controls{gap:2px}.art-controls button{width:29px;height:31px}
+  body:not([data-tab=desk]) .bar {margin-top:6px}
+}
+@media screen and (max-height:560px) and (orientation:landscape){
+  .event-lettering{top:80px;bottom:135px;height:calc(100% - 215px)}
+  .desk-overview{padding:7px 12px}
+}
+@media print {.event-art,.art-controls{display:none!important}}

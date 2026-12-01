@@ -1128,28 +1128,35 @@ function floorDiagram(cams,day){
    return `<g transform="translate(${x} ${y})"><g transform="rotate(${safeNumber(p.rot)})"><path d="M0 0 L${-side} ${-length} Q0 ${-length*1.13} ${side} ${-length}Z" fill="none" stroke="#fff" stroke-width="1.5"/></g><rect x="-23" y="-12" width="46" height="24" rx="4" fill="#181818" stroke="#fff"/><text fill="#fff" text-anchor="middle" y="4" class="marker">C${String(c.no).padStart(2,'0')}</text></g>`;}).join('');
  return `<svg class="floor" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(pl.name)} 카메라 배치도"><defs><pattern id="draftGrid" patternUnits="userSpaceOnUse" width="24" height="24"><path d="M0 3V0h3" fill="none" stroke="#fff" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="#000"/><rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="url(#draftGrid)" stroke="#fff"/>${custom?`<image x="${ox}" y="${oy}" width="${pw}" height="${ph}" href="${esc(custom)}"/>`:''}${shapes}${markers}</svg>`;
 }
-function setupDeskFilm(film){
-  const video=$('video',film),toggle=$('[data-film-toggle]',film),expand=$('[data-film-expand]',film);
-  const update=()=>{
-    const label=video.paused?'영상 재생':'영상 일시정지';
+function setupEventArt(){
+  const video=$('#event-art video'), toggle=$('[data-film-toggle]'), expand=$('[data-film-expand]');
+  function playbackLabel(){
+    const label=video.paused?'배경 재생':'배경 일시정지';
     toggle.setAttribute('aria-label',label);toggle.title=label;
     toggle.classList.toggle('playing',!video.paused);
-  };
-  const play=()=>video.play().catch(update);
-  video.controls=false;
-  video.addEventListener('play',update);video.addEventListener('pause',update);
-  toggle.onclick=()=>video.paused?play():video.pause();
-  expand.hidden=!film.requestFullscreen&&!video.webkitEnterFullscreen;
-  expand.onclick=()=>{
-    if(document.fullscreenElement===film)document.exitFullscreen();
-    else if(film.requestFullscreen)film.requestFullscreen().catch(()=>{});
-    else video.webkitEnterFullscreen();
-  };
-  film.onfullscreenchange=()=>{
-    const label=document.fullscreenElement===film?'전체 화면 닫기':'영상 전체 화면';
+  }
+  function cinema(on){
+    document.body.classList.toggle('art-cinema',on);
+    const label=on?'전체 화면 닫기':'배경 전체 화면';
     expand.setAttribute('aria-label',label);expand.title=label;
+    expand.setAttribute('aria-pressed',String(on));
+  }
+  const play=()=>video.play().catch(playbackLabel);
+  video.addEventListener('play',playbackLabel);video.addEventListener('pause',playbackLabel);
+  toggle.onclick=()=>video.paused?play():video.pause();
+  expand.onclick=()=>{
+    if(document.body.classList.contains('art-cinema')){
+      cinema(false);
+      if(document.fullscreenElement)document.exitFullscreen().catch(()=>{});
+    }else{
+      cinema(true);
+      // The page-sized view also works in browsers without document fullscreen.
+      document.documentElement.requestFullscreen?.()?.catch(()=>{});
+    }
   };
-  update();
+  document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)cinema(false);});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&document.body.classList.contains('art-cinema'))cinema(false);});
+  playbackLabel();cinema(false);
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)play();
 }
 function renderDesk(main){
@@ -1158,16 +1165,10 @@ function renderDesk(main){
  const log=recentDeskCalls(day).reverse();
  const meter=(label,value)=>`<div><dt>${label}</dt><dd>${esc(value)}</dd></div>`;
 
- // Keep the film mounted when a day change or a team update redraws the desk.
- if(!$('.desk-film',main)){
+ if(!$('.desk-overview',main)){
    main.innerHTML=`<div class="workspace"><section class="field event-field" aria-label="촬영 감독 데스크">
-     <div class="scene-head"></div>
-     <div class="desk-film noprint"><video width="1440" height="810" muted loop playsinline controls preload="metadata" poster="media/soli-deo-gloria.webp" aria-label="Soli Deo Gloria · 오직 하나님께 영광"><source src="media/soli-deo-gloria.mp4" type="video/mp4"><a href="media/soli-deo-gloria.mp4">행사 영상 열기</a></video>
-       <button type="button" data-film-toggle aria-label="영상 재생"></button>
-       <button type="button" data-film-expand aria-label="영상 전체 화면" title="영상 전체 화면">${ic('fit',16)}</button></div>
-     <aside class="locator"></aside><dl class="telemetry"></dl>
+     <div class="desk-overview"><div class="scene-head"></div><aside class="locator"></aside><dl class="telemetry"></dl></div>
    </section><div data-desk-details></div></div>`;
-   setupDeskFilm($('.desk-film',main));
  }
  $('.scene-head',main).innerHTML=`<h1>${esc(S.proj.title)}</h1><p>${esc(S.proj.venue||VENUE)}</p><p class="event-date">${esc(dateStr(V.day))}</p>`;
  $('.locator',main).innerHTML=`<button class="hall-entry" data-hall="all"><span>${esc(planNow()?.name||'행사장')}</span><strong>공간 3D 보기 ↗</strong></button>${lensCheckButton()}<details class="hall-floor" ${V.floorOpen?'open':''}><summary>카메라 배치도</summary>${floorDiagram(cams,day)}${button('plot','배치 편집 ↗','map-open')}</details>`;
@@ -1216,7 +1217,7 @@ function deskAction(a){
  if(a==='delay')shiftSchedule();if(a==='cue')quickCue();if(a==='camera')quickCamera();if(a==='plot'){V.tab='plot';render();}
  if(a==='note')showForm('현장 지시 등록','<label class="fld"><span>전체 촬영팀에게 표시할 내용</span><textarea name="text" class="in" required maxlength="400" rows="3" placeholder="예: 2번 카메라, 연단 우측으로 이동"></textarea></label>',f=>{const t=f.get('text').trim();if(!t)throw Error('지시 내용을 입력하세요.');finish('감독 지시',t);},'팀에 표시');
 }
-function lockFields(main){main.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=!el.matches('.desk-film button,[data-hall],[data-cs3],[data-cvz],[data-song-view],[data-source-view],.seat-menu'));}
+function lockFields(main){main.querySelectorAll('input,select,textarea,button').forEach(el=>el.disabled=!el.matches('[data-hall],[data-cs3],[data-cvz],[data-song-view],[data-source-view],.seat-menu'));}
 function wireDesk(){
  $('#main').addEventListener('toggle',e=>{if(e.target.matches('.hall-floor')&&e.target.isConnected)V.floorOpen=e.target.open;},true);
  document.addEventListener('click',e=>{
@@ -1565,5 +1566,6 @@ function boot(){
   render();initSync();
   window.__i61={S:()=>S,V,render,putImg,PV};
 }
+setupEventArt();
 openApp().catch(e=>{$('#main').textContent=e.message;});
 })();
