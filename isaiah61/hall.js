@@ -37,7 +37,7 @@ const VenueView=(()=>{
     details.build(X);
     const {scene,cam,world,R}=X.G;cam.layers.enable(2);cam.layers.enable(3);
     const reset={...X.th},paint=()=>details.redraw(X);
-    const preview=HallPrevis.mount(T,{dialog,frame,scene,model:world,paint,details,start:view==='cameras'});
+    const preview=HallPrevis.mount(T,{dialog,frame,scene,model:world,paint,details,start:view==='cameras'||view==='lenses'});
     X.afterDraw=()=>{preview.beforeDraw(cam,frame.clientWidth,frame.clientHeight);preview.draw();};
     const zoneButtons=dialog.querySelectorAll('[data-view]');
     const select=id=>{
@@ -58,7 +58,7 @@ const VenueView=(()=>{
     };
     details.bind(X);
     const ro=new ResizeObserver(()=>details.resize(X));ro.observe(frame);
-    select(view==='cameras'?'platform':view);
+    select(view==='cameras'?'platform':view==='lenses'?'all':view);
     return ()=>{X.mode='closed';ro.disconnect();cancelAnimationFrame(X.raf);X.afterDraw=null;preview.dispose();
       details.dispose(world);details.dispose(X.G.shapes);R.dispose();R.forceContextLoss();};
   }

@@ -426,7 +426,7 @@ const msel=(kind,c,names)=>`<button class="msel" data-ms="${kind}" data-id="${c.
 function vCams(){
   const n=V.day,list=camsFor(n,V.part);
   const rows=list.map(c=>`<tr><td style="width:64px" class="num">${inp('cams',c,'no',{t:'number',re:1})}${cameraLink(c)}</td><td style="width:92px">${sel('cams',c,'part',[['','공통'],...PARTS],{re:1})}</td><td style="min-width:150px">${sel('cams',c,'op',crewOpts(n))}</td><td style="min-width:150px">${msel('rigs',c,rigsOf(c))}</td><td style="min-width:220px">${msel('gear',c,gearNames(c))}</td><td style="width:100px">${sel('cams',c,'shot',SHOTS.map(s=>[s,s||'—']))}</td><td style="min-width:130px">${inp('cams',c,'note',{ph:'비고'})}</td>${xb('cams',c.id)}</tr>`).join('');
-  return `<div class="doc"><div class="dh"><div><h1>CAMERA LIST</h1><div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)}</div></div><div class="r"><b>${dayLabel(n)} · DAY ${n} / 3${V.part?' · '+V.part:''}</b>${list.length}명</div></div>
+  return `<div class="doc"><div class="dh"><div><h1>CAMERA LIST</h1>${lensCheckButton()}<div style="color:var(--soft);font-weight:600">${esc(S.proj.title)} · ${esc(S.proj.sub)}</div></div><div class="r"><b>${dayLabel(n)} · DAY ${n} / 3${V.part?' · '+V.part:''}</b>${list.length}명</div></div>
   <div class="tw"><table class="t t-cams" style="min-width:840px"><thead><tr><th>CAM</th><th>파트</th><th>담당</th><th>포지션</th><th>장비</th><th>샷</th><th>비고</th><th class="noprint"></th></tr></thead><tbody>${rows||`<tr><td colspan="8" class="empty">카메라 추가로 시작</td></tr>`}</tbody></table></div>
   <div class="addrow noprint"><button class="ib" data-add="cams">${ic('plus',16)}카메라 추가</button>${V.part&&PARTS.indexOf(V.part)>0?`<button class="ib" data-copypart="cams">${ic('copy',16)}${PARTS[PARTS.indexOf(V.part)-1]} → ${V.part} 복사</button>`:''}${n>1?`<button class="ib" data-copyday="cams">${ic('copy',16)}${n-1}일 → ${n}일 복사</button>`:''}</div></div>`;
 }
@@ -520,7 +520,7 @@ function markHTML(p,o={}){
 }
 function buildPV(){
   const el=document.createElement('section');el.className='pv';
-  el.innerHTML=`<div class="pbar"><div class="scx" data-plans></div><div class="seg"><button data-m="2d">2D</button><button data-m="3d">3D</button></div><button class="ib" data-pa="edit" aria-label="도면 편집">${ic('edit',18)}</button></div>
+  el.innerHTML=`<div class="pbar"><div class="scx" data-plans></div><div class="seg"><button data-m="2d">2D</button><button data-m="3d">3D</button></div><button type="button" class="chip" data-hall="lenses">렌즈별 화각</button><button class="ib" data-pa="edit" aria-label="도면 편집">${ic('edit',18)}</button></div>
   <div class="fbar scx" data-filter></div>
   <div class="stage"><div class="world"><img draggable="false" alt=""><svg preserveAspectRatio="none"></svg><div class="marks"></div></div>
     <canvas class="gl" hidden></canvas><div class="marks m3" hidden></div>
@@ -549,6 +549,7 @@ function updatePV(){
   const pl=planNow(),m3=PV.mode==='3d';
   $('[data-plans]',PV.el).innerHTML=S.plans.map(p=>`<button class="chip ${pl&&p.id===pl.id?'on':''}" data-pl="${p.id}">${esc(p.name)}</button>`).join('')+`<button class="chip dash" data-pa="add">${ic('plus',14)}도면</button>`;
   $$('.seg button',PV.el).forEach(b=>b.classList.toggle('on',b.dataset.m===PV.mode));
+  $('[data-hall="lenses"]',PV.el).hidden=!pl;
   const fb=$('[data-filter]',PV.el);fb.hidden=!pl;
   if(pl){const eff=pinsFor(V.day,V.part,pl.id),cnt=r=>eff.filter(p=>p.kind==='cam'&&rigsOf(byId(S.cams,p.ref)).includes(r)).length,tot=eff.filter(p=>p.kind!=='area').length;
     fb.innerHTML=`<button class="chip ${!V.filter?'on':''}" data-f="">전체 ${tot}</button>`+FILTERS.map(([r,l])=>`<button class="chip ${V.filter===r?'on':''}" data-f="${r}"><span style="width:9px;height:9px;border-radius:3px;background:${RIGC[r]}"></span>${l} ${cnt(r)}</button>`).join('')+
@@ -1002,8 +1003,10 @@ function hallLink(place='',context='',label='3D 보기',venue=S.proj.venue||VENU
 function cameraLenses(c){return (c?.gear||[]).map(id=>byId(S.gear,id)).filter(g=>g&&g.cat==='렌즈');}
 function cameraOptics(c,p){return CameraOptics.initial(c?.optics,cameraLenses(c),p?.fov);}
 function cameraFov(p){const c=byId(S.cams,p.ref);return isHallPlan(byId(S.plans,p.plan))||c?.optics?CameraOptics.angles(cameraOptics(c,p)).horizontal:(p.fov??RIGF[rig0(c)]??40);}
+function lensCheckButton(){
+  return planNow()?'<button type="button" class="loc-3d noprint" data-hall="lenses">렌즈별 화각</button>':'';
+}
 function cameraLink(c,label='화각 미리보기'){
-
   return `<button type="button" class="loc-3d noprint" data-hall="cameras" data-camera="${esc(c.id)}" data-context="${esc(camName(c)+(c.pos?' · '+c.pos:''))}" aria-label="${esc(camName(c)+' '+label)}">${esc(label)}</button>`;
 }
 function locationField(input,place,context,venueOnly=false){
@@ -1044,9 +1047,26 @@ function openVenue(link){
   details.coords=p=>{const [x,z]=toM(pl,p.x,p.y);return {x,z};};
   details.elevation=(x,z)=>floorAt(pinsFor(V.day,V.part,pl.id),pl,x,z).h;
   const f=isHallPlan(pl)?hallSeating.fraction(pl,367,170):[.5,.2];
-  if(link.dataset.camera&&!details.cameras.some(c=>c.ref===link.dataset.camera)){toast('이 카메라를 플랏에 배치하면 화각을 미리 볼 수 있습니다.',3200);return;}
   const [x,z]=toM(pl,...f);details.target={x,z,y:details.elevation(x,z)+1.3};
+  // 미배치 카메라와 렌즈 비교용 시점은 공유 플랏에 핀을 만들지 않는다.
+  const unplaced=link.dataset.camera&&!details.cameras.some(c=>c.ref===link.dataset.camera);
+  if(!details.cameras.length||unplaced||link.dataset.hall==='lenses'){
+    const c=unplaced?byId(S.cams,link.dataset.camera):null;
+    const hall=isHallPlan(pl),[fx,fy]=hall?hallSeating.fraction(pl,307,523):[.45,.75];
+    const [px,pz]=toM(pl,fx,fy),height=1.6,aim=CameraOptics.aim({x:px,z:pz,y:details.elevation(px,pz)+height},details.target);
+    const lenses=S.gear.filter(g=>g.cat==='렌즈');
+    const ref='@lens-check';
+    details.cameras.unshift({ref,x:fx,y:fy,height,...aim,lenses,optics:CameraOptics.initial(c?.optics,c?cameraLenses(c):lenses.slice(0,1)),
+      temporary:true,label:c?camName(c)+' · 가상 시점':'가상 시점',pos:hall?'좌측 FOH 기준 · 무대 중앙 방향':'도면 뒤쪽 기준 · 무대 방향'});
+    details.requestedCamera=ref;
+  }
   details.pins=[...pinsFor(V.day,V.part,pl.id).filter(p=>p.kind!=='cam'),...tmPins(pl)];
+  details.makeReference=()=>{
+    const figure=member3D({x:f[0],y:f[1],m:{col:4}},pl,details.pins,1);
+    const bounds=new THREE.Box3().setFromObject(figure);
+    figure.scale.setScalar(1.7/(bounds.max.y-bounds.min.y));
+    return figure;
+  };
   details.build=build3D;details.dispose=disposeGroup;details.redraw=dirty3;details.resize=resize3D;details.bind=bindOrbit;
   VenueView.open(ensureThree,link.dataset.hall||'all',link.dataset.context||'',details);
 }
@@ -1116,7 +1136,7 @@ function deskView(){
 
  return `<div class="workspace"><section class="field event-field" aria-label="촬영 감독 데스크">
   <div class="scene-head"><h1>${esc(S.proj.title)}</h1><p>${esc(S.proj.venue||VENUE)}</p><p class="event-date">${esc(dateStr(V.day))}</p></div>
-  <aside class="locator"><button class="hall-entry" data-hall="all"><span>${esc(planNow()?.name||'행사장')}</span><strong>공간 3D 보기 ↗</strong></button><details class="hall-floor" ${V.floorOpen?'open':''}><summary>카메라 배치도</summary>${floorDiagram(cams,day)}${button('plot','배치 편집 ↗','map-open')}</details></aside>
+  <aside class="locator"><button class="hall-entry" data-hall="all"><span>${esc(planNow()?.name||'행사장')}</span><strong>공간 3D 보기 ↗</strong></button>${lensCheckButton()}<details class="hall-floor" ${V.floorOpen?'open':''}><summary>카메라 배치도</summary>${floorDiagram(cams,day)}${button('plot','배치 편집 ↗','map-open')}</details></aside>
   <dl class="telemetry"><div><dt>현장 시각</dt><dd id="clk">${clockText()}</dd></div>${meter('다음 큐',next?.title||'없음')}${meter('다음 큐 시작',next?.start||'—')}</dl>
  </section>${performancePanel(cue)}<div class="field-details"><section class="detail-list">${panel('카메라 배정',button('camera','배정 수정 ↗'))}<div class="opslist">${cams.map(c=>`<div class="oprow"><b class="camnum">C${String(c.no).padStart(2,'0')}</b><div><strong>${esc(c.shot||'샷 미지정')}</strong><small>${esc(c.pos||rigTxt(c))} · ${esc(opOf(c)?.name||'담당 미정')}</small></div>${cameraLink(c)}</div>`).join('')||'<p class="quiet">카메라 탭에서 등록하세요.</p>'}</div></section>
  <section class="detail-list">${panel('현장 지시',button('note','＋ 지시 등록'))}${day.notes?`<p class="notice"><b>공지</b> ${esc(day.notes)}</p>`:''}${log.map(l=>`<div class="logrow"><time>${esc(l.time)}</time><b>${esc(l.type)}</b><span>${esc(l.text)}</span></div>`).join('')||'<p class="quiet">등록한 지시와 큐 전환 기록이 여기에 표시됩니다.</p>'}</section></div></div>`;
