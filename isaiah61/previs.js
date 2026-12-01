@@ -2,10 +2,29 @@
 const HallPrevis = (() => {
   const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
-  function mount(T,{dialog,frame,scene,model,paint,details,start=false}){
+  function mount(T,{dialog,frame,scene,model,paint,details,setFrameOnly,start=false}){
     const panel=dialog.querySelector('.hall-camera-panel'),toggle=dialog.querySelector('[data-camera-mode]');
     const cameras=details.cameras||[],drafts=new Map(),originals=new Map(),bodies=new Map(),markers=new Map();
     let active=null,opened=false,previewRenderer=null,previewCamera=null,frustum=null,disposed=false,previewWidth=0,capture=null,captureCleanup=null;
+    const rig=model.userData.lighting,lightSelect=dialog.querySelector('[data-hall-light]');
+    const lights=rig?{mode:'all',moving:false}:null;
+    let motionTimer=0,phase=0,lastTick=0,motionOverride=null;
+    function tick(){
+      const now=performance.now();
+      if(!document.hidden){phase+=Math.min((now-lastTick)/1000,.25);rig.update(phase);paint();}
+      lastTick=now;
+    }
+    function setMotion(value){
+      clearInterval(motionTimer);lights.moving=value;
+      if(value){lastTick=performance.now();motionTimer=setInterval(tick,80);}
+    }
+    function sceneMode(mode){
+      if(!lights)return;lights.mode=mode;rig.setMode(mode);
+      if(lightSelect)lightSelect.value=mode;
+      setMotion(motionOverride??(mode==='stage'&&!matchMedia('(prefers-reduced-motion: reduce)').matches));
+      refreshExposure();paint();
+    }
+    if(lightSelect)lightSelect.onchange=()=>sceneMode(lightSelect.value);
     const layer=document.createElement('div');layer.className='hall-camera-markers';frame.after(layer);
     const group=new T.Group();scene.add(group);
     const bodyGeo=new T.BoxGeometry(.42,.25,.4),postGeo=new T.CylinderGeometry(.035,.045,1,8),lensGeo=new T.CylinderGeometry(.1,.1,.2,14);
@@ -19,7 +38,7 @@ const HallPrevis = (() => {
     const eye=c=>{const d=drafts.get(c.ref),p=at(c);return {...p,y:details.elevation(p.x,p.z)+d.height};};
     function makeDraft(c){
       const p=at(c),height=clamp(Number(c.height)||1.6,.3,6),ground=details.elevation(p.x,p.z);
-      return {...CameraOptics.normalize(c.optics),lensId:c.optics?.lensId||'',rot:((Number(c.rot)||0)%360+360)%360,height,
+      return {...CameraOptics.normalize(c.optics),exposure:FX3.normalize(c.exposure),lensId:c.optics?.lensId||'',rot:((Number(c.rot)||0)%360+360)%360,height,
         tilt:Number.isFinite(c.tilt)?clamp(c.tilt,-85,85):CameraOptics.aim({...p,y:ground+height},details.target).tilt,
         saved:!!c.optics?.saved,legacy:!!c.optics?.legacy,dirty:false};
     }
@@ -30,12 +49,12 @@ const HallPrevis = (() => {
       const b=document.createElement('button');b.type='button';b.textContent=cameraName(c);b.setAttribute('aria-label',`${cameraName(c)} 화각 미리보기`);b.setAttribute('aria-pressed','false');
       b.onclick=()=>{choose(c.ref);show(true);};layer.append(b);markers.set(c.ref,b);
     }
-    panel.innerHTML=`<div class="previs-heading"><div><span>촬영 전 프리뷰</span><h3>카메라 화각</h3></div><span class="previs-format">16:9</span></div>
+    panel.innerHTML=`<div class="previs-heading"><div><span>촬영 전 프리뷰</span><h3>화각 · 노출</h3></div><span class="previs-format">16:9</span></div>
       <div class="previs-camera-list" aria-label="미리볼 카메라">${cameras.map(c=>`<button type="button" data-preview-camera="${esc(c.ref)}" aria-pressed="false">${esc(cameraName(c))}</button>`).join('')}</div>
       <div class="previs-empty" ${cameras.length?'hidden':''}>플랏에 카메라를 배치하면 해당 위치의 예상 화면을 볼 수 있습니다.</div>
       <div class="previs-content" hidden><div class="previs-monitor" role="group" tabindex="0" aria-label="카메라 구도 조정" aria-description="드래그 또는 방향키로 좌우·상하 회전, 휠 또는 더하기와 빼기 키로 렌즈 줌"><div class="previs-canvas"></div><div class="previs-guides" aria-hidden="true"></div><div class="previs-monitor-label"><strong data-frame-label></strong><span>3D 예상 프레임</span></div></div>
       <p class="previs-gesture-hint">드래그로 좌우·상하 회전 · 휠로 렌즈 줌</p>
-      <div class="previs-metrics"><span data-angle-h></span><span data-angle-v></span></div><p class="previs-location" data-position></p><div class="previs-controls">
+      <div class="previs-metrics"><span data-angle-h></span><span data-angle-v></span></div><p class="previs-location" data-position></p><div class="previs-controls">${FX3.markup(rig)}
       <label class="previs-assigned" ${cameras.some(c=>c.lenses?.length)?'':'hidden'}><span data-lens-list-title>배정 렌즈</span><select data-assigned-lens aria-label="배정 렌즈"></select><small data-lens-note></small></label>
       <form class="previs-form" novalidate><div class="previs-field-row"><label>초점거리 <span>mm</span><input name="focal" type="number" min="8" max="600" step=".1" inputmode="decimal" aria-label="렌즈 초점거리 mm" required></label>
       <label class="previs-sensor">센서 · 기록 영역<select data-sensor aria-label="센서 기록 영역"><option value="36">풀프레임 · 36mm</option><option value="23.5">APS-C · 23.5mm</option><option value="17.3">MFT · 17.3mm</option><option value="custom">촬상 가로 직접 입력</option></select></label></div>
@@ -47,7 +66,7 @@ const HallPrevis = (() => {
       <details class="previs-adjust"><summary>높이 · 좌우 · 상하 조정</summary><div class="previs-pose-fields"><label>바닥 위 높이 (m)<input name="height" type="number" min=".3" max="6" step=".1" aria-label="카메라 높이 m" required></label><label>좌우 방향 (°)<input name="rot" type="number" min="0" max="359.9" step=".1" aria-label="카메라 좌우 방향" required></label><label>상하 각도 (°)<input name="tilt" type="number" min="-85" max="85" step=".1" aria-label="카메라 상하 각도" required></label></div></details>
       <div class="previs-actions">${details.saveCamera?'<button type="submit" class="previs-save">이 카메라에 저장</button>':''}<button type="button" data-restore>저장값 복원</button></div></form>
       <p class="previs-state" role="status"></p><button type="button" class="previs-export" data-export>예상 화면 크게 보기</button>
-      <p class="previs-note">좌석배치도 기반 모형 · 실측 전<br>화각은 초점거리와 촬상 가로로 계산합니다. 실제 카메라의 영상 크롭을 반영해 입력하세요. 렌즈 왜곡·심도·실제 조명은 재현하지 않습니다.</p></div></div>`;
+      <p class="previs-note">좌석배치도 기반 모형 · 실측 전<br>화각은 초점거리와 촬상 가로로 계산합니다. 실제 카메라의 영상 크롭을 반영해 입력하세요. 노출의 기준은 ISO 800 · F2.8 · 1/50초입니다. 조명 배치와 밝기는 현장 실측 전의 추정값입니다.</p></div></div>`;
     const q=s=>panel.querySelector(s),form=q('form'),field=n=>form.elements.namedItem(n);
     const monitor=q('.previs-canvas'),state=q('.previs-state'),save=q('.previs-save'),sensor=q('[data-sensor]');
     let renderHost=monitor;
@@ -77,10 +96,27 @@ const HallPrevis = (() => {
       syncFocalRange(d);
       q('[data-aim]').value='';lensNote();update();
     }
+    function refreshExposure(){
+      if(!active)return;
+      for(const root of [panel,capture])if(root)FX3.sync(root,drafts.get(active.ref).exposure,lights);
+    }
+    function bindExposure(root){
+      root.addEventListener('change',e=>{
+        const key=e.target.dataset.fx3;if(!active||!key)return;
+        const d=drafts.get(active.ref);d.exposure=FX3.change(d.exposure,key,e.target.value);d.dirty=true;update();
+      });
+      root.addEventListener('click',e=>{
+        const b=e.target.closest('[data-light-mode],[data-light-motion]');if(!lights||!b)return;
+        if(b.hasAttribute('data-light-mode'))sceneMode(b.dataset.lightMode);
+        else{motionOverride=!lights.moving;setMotion(motionOverride);refreshExposure();paint();}
+      });
+    }
+    bindExposure(panel);
     function update(){
       if(!active)return;const d=drafts.get(active.ref),a=CameraOptics.angles(d);
+      refreshExposure();
       q('[data-frame-label]').textContent=`${cameraName(active)} · ${d.focal}mm`;
-      if(capture){capture.querySelector('[data-capture-title]').textContent=`${cameraName(active)} · ${d.focal}mm 예상 화면`;capture.querySelector('[data-capture-pose]').textContent=`좌우 ${round(d.rot)%360}° · 상하 ${round(d.tilt)}°`;capture.querySelector('[data-capture-state]').textContent=(details.viewer||active.temporary)?'내 미리보기에서만 변경됩니다.':d.dirty?'구도 변경 · 저장 전':'현재 카메라 설정';const button=capture.querySelector('[data-capture-save]');if(button)button.disabled=!form.checkValidity();}
+      if(capture){capture.querySelector('[data-capture-title]').textContent=`${cameraName(active)} · ${d.focal}mm 예상 화면`;capture.querySelector('[data-capture-pose]').textContent=`좌우 ${round(d.rot)%360}° · 상하 ${round(d.tilt)}°`;capture.querySelector('[data-capture-state]').textContent=(details.viewer||active.temporary)?'내 미리보기에서만 변경됩니다.':d.dirty?'카메라 설정 변경 · 저장 전':'현재 카메라 설정';const button=capture.querySelector('[data-capture-save]');if(button)button.disabled=!form.checkValidity();}
       q('[data-angle-h]').textContent=`가로 ${a.horizontal.toFixed(1)}°`;q('[data-angle-v]').textContent=`세로 ${a.vertical.toFixed(1)}°`;
       q('[data-position]').textContent=[active.pos||'도면에 배치된 위치',active.operator].filter(Boolean).join(' · ');
       panel.querySelectorAll('[data-focal]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.focal)===d.focal)));
@@ -206,6 +242,7 @@ const HallPrevis = (() => {
       const w=outputWidth||renderHost.clientWidth;if(!w)return;const h=w/CameraOptics.aspect;
       if(previewWidth!==w){previewWidth=w;previewRenderer.setSize(w,h,false);}
       const d=drafts.get(active.ref),p=eye(active),v=CameraOptics.direction(d.rot,d.tilt);
+      previewRenderer.toneMappingExposure=.96*FX3.gains(d.exposure).display;
       previewCamera.fov=CameraOptics.angles(d).vertical;previewCamera.updateProjectionMatrix();previewCamera.position.set(p.x,p.y,p.z);previewCamera.lookAt(p.x+v.x,p.y+v.y,p.z+v.z);
       // Overview labels, camera icons and the viewing volume are not part of the captured frame.
       const roofs=[];model.traverse(o=>{if(o.userData.roof){roofs.push([o,o.visible]);o.visible=true;}});
@@ -214,18 +251,19 @@ const HallPrevis = (() => {
     q('[data-export]').onclick=()=>{
       if(!previewRenderer||!active||capture)return;
       capture=document.createElement('dialog');capture.className='previs-capture';capture.setAttribute('aria-label','카메라 예상 프레임');
-      capture.innerHTML=`<header><strong data-capture-title></strong><button type="button" aria-label="예상 프레임 닫기">×</button></header><div class="previs-monitor" role="group" tabindex="0" aria-label="큰 화면 카메라 구도 조정" aria-description="드래그 또는 방향키로 회전, 휠 또는 더하기와 빼기 키로 렌즈 줌"><div class="previs-canvas"></div><div class="previs-guides" aria-hidden="true"></div><div class="previs-monitor-label"><span>16:9 · 3D 예상 프레임</span><span data-capture-pose></span></div></div><p class="previs-gesture-hint">드래그로 좌우·상하 회전 · 휠로 렌즈 줌 · Shift로 미세 조정</p><div class="previs-capture-actions"><p data-capture-state role="status"></p>${details.saveCamera&&!active.temporary?'<button type="button" data-capture-save>이 카메라에 저장</button>':''}<button type="button" data-capture-restore>구도 복원</button></div><p class="previs-note">현장 배치도 기반 3D 예상 프레임 · 실측 전</p>`;
+      capture.innerHTML=`<header><strong data-capture-title></strong><button type="button" aria-label="예상 프레임 닫기">×</button></header><div class="previs-monitor" role="group" tabindex="0" aria-label="큰 화면 카메라 구도 조정" aria-description="드래그 또는 방향키로 회전, 휠 또는 더하기와 빼기 키로 렌즈 줌"><div class="previs-canvas"></div><div class="previs-guides" aria-hidden="true"></div><div class="previs-monitor-label"><span>16:9 · 3D 예상 프레임</span><span data-capture-pose></span></div></div><p class="previs-gesture-hint">드래그로 좌우·상하 회전 · 휠로 렌즈 줌 · Shift로 미세 조정</p>${FX3.markup(rig)}<div class="previs-capture-actions"><p data-capture-state role="status"></p>${details.saveCamera&&!active.temporary?'<button type="button" data-capture-save>이 카메라에 저장</button>':''}<button type="button" data-capture-restore>카메라 설정 복원</button></div><p class="previs-note">현장 배치도 기반 3D 예상 프레임 · 실측 전</p>`;
+      bindExposure(capture);
       capture.querySelector('header button').onclick=()=>capture.close();
       const surface=capture.querySelector('.previs-monitor'),stop=bindNavigation(surface),observer=new ResizeObserver(paint);
       renderHost=capture.querySelector('.previs-canvas');renderHost.append(previewRenderer.domElement);observer.observe(surface);
       capture.querySelector('[data-capture-save]')?.addEventListener('click',()=>form.requestSubmit());
       capture.querySelector('[data-capture-restore]').onclick=()=>q('[data-restore]').click();
-      captureCleanup=()=>{stop();observer.disconnect();if(!disposed){monitor.append(previewRenderer.domElement);renderHost=monitor;paint();}capture?.remove();capture=null;captureCleanup=null;};
-      capture.addEventListener('close',()=>captureCleanup?.(),{once:true});document.body.append(capture);capture.showModal();update();surface.focus({preventScroll:true});paint();
+      captureCleanup=()=>{setFrameOnly(false);stop();observer.disconnect();if(!disposed){monitor.append(previewRenderer.domElement);renderHost=monitor;paint();}capture?.remove();capture=null;captureCleanup=null;};
+      capture.addEventListener('close',()=>captureCleanup?.(),{once:true});document.body.append(capture);capture.showModal();setFrameOnly(true);update();surface.focus({preventScroll:true});paint();
     };
     choose(details.requestedCamera||cameras[0]?.ref);updateGeometry();show(start);
     const resize=new ResizeObserver(paint);resize.observe(panel);
-    return {beforeDraw,draw,dispose(){disposed=true;stopNavigation();captureCleanup?.();resize.disconnect();freeFrustum();scene.remove(group,reference);details.dispose(reference);bodyGeo.dispose();postGeo.dispose();lensGeo.dispose();bodyMat.dispose();postMat.dispose();previewRenderer?.dispose();previewRenderer?.forceContextLoss();layer.remove();}};
+    return {beforeDraw,draw,dispose(){disposed=true;clearInterval(motionTimer);stopNavigation();captureCleanup?.();resize.disconnect();freeFrustum();scene.remove(group,reference);details.dispose(reference);bodyGeo.dispose();postGeo.dispose();lensGeo.dispose();bodyMat.dispose();postMat.dispose();previewRenderer?.dispose();previewRenderer?.forceContextLoss();layer.remove();}};
   }
   return {mount};
 })();

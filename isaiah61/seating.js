@@ -267,15 +267,15 @@ const hallSeating = (() => {
     cabinet.wrapS=cabinet.wrapT=T.RepeatWrapping;
     cabinet.repeat.set(Math.round(faceWidth/.5)/4,Math.round(faceHeight)/2);
     const panel=new T.Mesh(face,new T.MeshPhongMaterial({
-      map:cabinet,vertexColors:true,emissive:0x0d1115,specular:0x161a1d,shininess:12,toneMapped:false
+      map:cabinet,vertexColors:true,color:0x616771,emissiveMap:cabinet,emissive:0x252d33,specular:0x0c1014,shininess:12
     }));
     panel.name='스크린 발광면';screen.add(panel);world.add(screen);
   }
 
   // 단면과 상판 UV가 2D 도면과 같은 경로·같은 좌표 변환을 사용한다.
-  function build(T,pl,texture,world,{toM,fromM,mPerFrac,redraw}) {
+  function build(T,pl,texture,world,{toM,fromM,mPerFrac,redraw,fill,interactive}) {
     const [fw,fh]=mPerFrac(pl);
-    const top = new T.MeshBasicMaterial({map:texture});
+    const top = new T.MeshPhongMaterial({map:texture,specular:0x080808});
     for(const r of regions) {
       const shape=new T.Shape();
       for(const [op,...args] of r.commands) {
@@ -295,6 +295,9 @@ const hallSeating = (() => {
       world.add(new T.Mesh(geometry,[top,side]));
     }
     buildStageScreen(T,pl,world,toM,redraw);
+    const [left,back]=toM(pl,...fraction(pl,stageBar.left,stageBar.back));
+    const [right,front]=toM(pl,...fraction(pl,stageBar.right,stageBar.front));
+    ConferenceLighting.build(T,world,pl.real,{left,right,back,front},fill,interactive);
     buildChairs(T,pl,world,toM);
   }
   return {paint,build,heightAt,fraction,floor};

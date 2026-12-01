@@ -4,8 +4,8 @@ const VenueView=(()=>{
     const dialog=document.createElement('dialog');
     dialog.className='hall-dialog';dialog.setAttribute('aria-labelledby','hall-title');
     dialog.innerHTML=`<div class="hall-workspace"><div class="hall-scene"><div class="hall-frame" tabindex="0" aria-label="행사장 3D 모형. 방향키로 회전, 더하기와 빼기로 확대와 축소"></div>
-      <header><div><span>ISAIAH 61</span><h2 id="hall-title">행사장 배치</h2></div><button type="button" class="hall-close" aria-label="공간 보기 닫기">×</button></header>
-      <footer><div class="hall-views" aria-label="시점 선택"><button data-view="all" aria-pressed="true">전체</button><button data-view="platform" aria-pressed="false">무대</button><button data-view="floor" aria-pressed="false">무대 정면</button><button data-view="plan" aria-pressed="false">평면</button><button data-view="seats" aria-pressed="false">객석</button><button type="button" data-camera-mode aria-pressed="false">카메라 화각</button></div><div class="hall-zoom"><button data-scale="1.18" aria-label="모형 확대">＋</button><button data-scale=".85" aria-label="모형 축소">−</button></div></footer>
+      <header><div><span>ISAIAH 61</span><h2 id="hall-title">행사장 배치</h2>${details.pl.gen==='hall'?'<select data-hall-light aria-label="행사장 조명 장면"><option value="all">전체 점등</option><option value="stage">무대 조명만</option></select>':''}</div><button type="button" class="hall-close" aria-label="공간 보기 닫기">×</button></header>
+      <footer><div class="hall-views" aria-label="시점 선택"><button data-view="all" aria-pressed="true">전체</button><button data-view="platform" aria-pressed="false">무대</button><button data-view="floor" aria-pressed="false">무대 정면</button><button data-view="plan" aria-pressed="false">평면</button><button data-view="seats" aria-pressed="false">객석</button><button type="button" data-camera-mode aria-pressed="false">카메라 · FX3</button></div><div class="hall-zoom"><button data-scale="1.18" aria-label="모형 확대">＋</button><button data-scale=".85" aria-label="모형 축소">−</button></div></footer>
       <p class="hall-status" role="status">모형을 불러오는 중…</p></div><aside class="hall-camera-panel" aria-label="카메라 화각 미리보기" hidden></aside></div>
       <details class="hall-info"><summary>배치 기준</summary><p>구역 크기와 단차는 도면 비율에 따른 추정값입니다.${details.pl.gen==='hall'?' 커브드 스크린은 무대 폭의 92%로 가정했습니다.':''}</p></details>`;
     dialog.querySelector('#hall-title').textContent=details.pl.name;
@@ -33,12 +33,12 @@ const VenueView=(()=>{
   function interactive(T,dialog,frame,view,details) {
     const gl=document.createElement('canvas');gl.className='gl';gl.classList.toggle('hall-plot',details.pl.gen==='hall');frame.append(gl);
     const X={stage:frame,gl,m3:document.createElement('div'),mode:'3d',plan:details.pl,
-      th:{},nodim:true,pins:()=>details.pins,afterDraw:null};
+      th:{},nodim:true,previsLighting:true,pins:()=>details.pins,afterDraw:null};
     details.build(X);
     const {scene,cam,world,R}=X.G;cam.layers.enable(2);cam.layers.enable(3);
     const reset={...X.th},paint=()=>details.redraw(X);
-    const preview=HallPrevis.mount(T,{dialog,frame,scene,model:world,paint,details,start:view==='cameras'||view==='lenses'});
-    X.afterDraw=()=>{preview.beforeDraw(cam,frame.clientWidth,frame.clientHeight);preview.draw();};
+    const preview=HallPrevis.mount(T,{dialog,frame,scene,model:world,paint,details,setFrameOnly:value=>{X.cameraFrameOnly=value;},start:view==='cameras'||view==='lenses'});
+    X.afterDraw=()=>{if(!X.cameraFrameOnly)preview.beforeDraw(cam,frame.clientWidth,frame.clientHeight);preview.draw();};
     const zoneButtons=dialog.querySelectorAll('[data-view]');
     const screen=world.getObjectByName('커브드 와이드 LED 스크린');
     const screenBounds=screen&&new T.Box3().setFromObject(screen);

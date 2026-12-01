@@ -520,7 +520,7 @@ function markHTML(p,o={}){
 }
 function buildPV(){
   const el=document.createElement('section');el.className='pv';
-  el.innerHTML=`<div class="pbar"><div class="scx" data-plans></div><div class="seg"><button data-m="2d">2D</button><button data-m="3d">3D</button></div><button type="button" class="chip" data-hall="lenses">렌즈별 화각</button><button class="ib" data-pa="edit" aria-label="도면 편집">${ic('edit',18)}</button></div>
+  el.innerHTML=`<div class="pbar"><div class="scx" data-plans></div><div class="seg"><button data-m="2d">2D</button><button data-m="3d">3D</button></div><button type="button" class="chip" data-hall="lenses">렌즈별 화각 · FX3 노출</button><button class="ib" data-pa="edit" aria-label="도면 편집">${ic('edit',18)}</button></div>
   <div class="fbar scx" data-filter></div>
   <div class="stage"><div class="world"><img draggable="false" alt=""><svg preserveAspectRatio="none"></svg><div class="marks"></div></div>
     <canvas class="gl" hidden></canvas><div class="marks m3" hidden></div>
@@ -707,14 +707,15 @@ const pinsOf=X=>X.pins?X.pins():pinsNow();
 function initGL(X=PV){
   const T=THREE,R=new T.WebGLRenderer({canvas:X.gl,antialias:true,alpha:true});R.setPixelRatio(Math.min(devicePixelRatio||1,2));
   const scene=new T.Scene(),cam=new T.PerspectiveCamera(38,1,.5,4000);
-  scene.add(new T.AmbientLight(0xffffff,.85));const dl=new T.DirectionalLight(0xffffff,.6);dl.position.set(-60,120,80);scene.add(dl);
-  X.G={R,scene,cam,world:new T.Group(),shapes:new T.Group()};scene.add(X.G.world);scene.add(X.G.shapes);
+  const ambient=new T.AmbientLight(0xffffff,.85),directional=new T.DirectionalLight(0xffffff,.6);
+  directional.position.set(-60,120,80);scene.add(ambient,directional);
+  X.G={R,scene,cam,fill:{ambient,directional},world:new T.Group(),shapes:new T.Group()};scene.add(X.G.world);scene.add(X.G.shapes);
   resize3D(X);
 }
 function resize3D(X=PV){if(!X.G||X.mode!=='3d')return;const r=X.stage.getBoundingClientRect();if(!r.width)return;X.G.R.setSize(r.width,r.height,false);X.G.cam.aspect=r.width/r.height;X.G.cam.updateProjectionMatrix();dirty3(X);}
 function disposeGroup(g){
   const geometries=new Set(g.userData.chairs?.geometries),materials=new Set(),maps=new Set();
-  delete g.userData.chairs;
+  delete g.userData.chairs;delete g.userData.lighting;
   g.traverse(o=>{if(o.isInstancedMesh)o.dispose();if(o.geometry)geometries.add(o.geometry);if(o.material)for(const m of [].concat(o.material))materials.add(m);});
   g.clear();
   for(const geom of geometries)geom.dispose();
@@ -763,8 +764,8 @@ function build3D(X=PV){
   disposeGroup(G.world);
   const tex=new T.TextureLoader().load(data,()=>dirty3(X));tex.anisotropy=8;
   const fg=new T.PlaneGeometry(fw,fh);fg.rotateX(-Math.PI/2);fg.translate((.5-(r.box[0]+r.box[2])/2)*fw,0,(.5-(r.box[1]+r.box[3])/2)*fh);
-  G.world.add(new T.Mesh(fg,new T.MeshBasicMaterial({map:tex})));
-  if(pl.gen==='hall')hallSeating.build(T,pl,tex,G.world,{toM,fromM,mPerFrac,redraw:()=>dirty3(X)});
+  G.world.add(new T.Mesh(fg,pl.gen==='hall'?new T.MeshPhongMaterial({map:tex,specular:0x080808}):new T.MeshBasicMaterial({map:tex})));
+  if(pl.gen==='hall')hallSeating.build(T,pl,tex,G.world,{toM,fromM,mPerFrac,fill:G.fill,interactive:!!X.previsLighting,redraw:()=>dirty3(X)});
   if(pl.real){
     const H=r.H||15,w=r.w,d=r.h,t=.5,wallMat=new T.MeshLambertMaterial({color:0x94a3b8,transparent:true,opacity:pl.gen==='hall'?.045:.2,side:T.DoubleSide,depthWrite:false});
     [[w,t,0,-d/2],[w,t,0,d/2],[t,d,-w/2,0],[t,d,w/2,0]].forEach(([ww,dd,x,z])=>{const g=new T.BoxGeometry(ww,H,dd);g.translate(x,H/2,z);G.world.add(new T.Mesh(g,wallMat));});
@@ -841,7 +842,7 @@ function member3D(p,pl,ps,op){
 }
 function dirty3(X=PV){if(X.raf||!X.G)return;X.raf=requestAnimationFrame(()=>{X.raf=0;draw3(X);});}
 function updCam(X=PV){const t=X.th,c=X.G.cam;c.position.set(t.tx+t.dist*Math.sin(t.phi)*Math.sin(t.theta),t.dist*Math.cos(t.phi),t.tz+t.dist*Math.sin(t.phi)*Math.cos(t.theta));c.lookAt(t.tx,0,t.tz);c.updateMatrixWorld();}
-function draw3(X=PV){if(!X.G||X.mode!=='3d')return;const f=X.afterDraw?1:figScale(X);for(const o of X.G.shapes.children)if(o.userData.fig)o.scale.setScalar(f);updCam(X);X.G.world.userData.chairs?.update(X.G.cam,X.stage.clientHeight);X.G.R.render(X.G.scene,X.G.cam);project3D(X);X.afterDraw?.();}
+function draw3(X=PV){if(!X.G||X.mode!=='3d')return;const f=X.afterDraw?1:figScale(X);for(const o of X.G.shapes.children)if(o.userData.fig)o.scale.setScalar(f);updCam(X);if(!X.cameraFrameOnly){X.G.world.userData.chairs?.update(X.G.cam,X.stage.clientHeight);X.G.R.render(X.G.scene,X.G.cam);project3D(X);}X.afterDraw?.();}
 function project3D(X=PV){
   if(!X.G||X.mode!=='3d')return;const pl=planOf(X);if(!pl)return;
   const T=THREE,r=X.stage.getBoundingClientRect(),v=new T.Vector3(),ps=pinsOf(X);X.G.cam.updateMatrixWorld();
@@ -1004,7 +1005,7 @@ function cameraLenses(c){return (c?.gear||[]).map(id=>byId(S.gear,id)).filter(g=
 function cameraOptics(c,p){return CameraOptics.initial(c?.optics,cameraLenses(c),p?.fov);}
 function cameraFov(p){const c=byId(S.cams,p.ref);return isHallPlan(byId(S.plans,p.plan))||c?.optics?CameraOptics.angles(cameraOptics(c,p)).horizontal:(p.fov??RIGF[rig0(c)]??40);}
 function lensCheckButton(){
-  return planNow()?'<button type="button" class="loc-3d noprint" data-hall="lenses">렌즈별 화각</button>':'';
+  return planNow()?'<button type="button" class="loc-3d noprint" data-hall="lenses">렌즈별 화각 · FX3 노출</button>':'';
 }
 function cameraLink(c,label='화각 미리보기'){
   return `<button type="button" class="loc-3d noprint" data-hall="cameras" data-camera="${esc(c.id)}" data-context="${esc(camName(c)+(c.pos?' · '+c.pos:''))}" aria-label="${esc(camName(c)+' '+label)}">${esc(label)}</button>`;
@@ -1025,14 +1026,14 @@ const leaderNames=s=>leadersOf(s).map(m=>m.name||m.part+' 담당 미정').join('
 function hallData(requestedCamera=''){
  const pl=previewPlan(requestedCamera),t=stageTeam(),song=byId(S.songs,dayRec(V.day).song);
  const members=(t?teamMem(t.id):[]).map(m=>({...m,...(m.at?.[pl?.id]||{})})).filter(m=>Number.isFinite(m.x)&&Number.isFinite(m.y));
- const cameras=pl?pinsFor(V.day,V.part,pl.id).filter(p=>p.kind==='cam').map(p=>{const c=byId(S.cams,p.ref);return {...p,no:c.no,pos:c.pos,operator:opOf(c)?.name||'',optics:cameraOptics(c,p),lenses:cameraLenses(c),height:p.cameraView?.height??RIGH[rig0(c)]??1.6,tilt:p.cameraView?.tilt};}):[];
+ const cameras=pl?pinsFor(V.day,V.part,pl.id).filter(p=>p.kind==='cam').map(p=>{const c=byId(S.cams,p.ref);return {...p,no:c.no,pos:c.pos,operator:opOf(c)?.name||'',optics:cameraOptics(c,p),exposure:c.exposure,lenses:cameraLenses(c),height:p.cameraView?.height??RIGH[rig0(c)]??1.6,tilt:p.cameraView?.tilt};}):[];
  return {members,cameras,pl,requestedCamera,viewer,active:song&&song.segment===dayRec(V.day).cue?song.leaders:[],saveCamera:viewer?null:saveCameraPreview};
 }
 function saveCameraPreview(pinId,settings){
  const c=byId(S.cams,settings.ref);let p=byId(S.pins,pinId);
  if(viewer||!c||!p||p.ref!==c.id)return false;
  p=ownPin(p);if(V.sel===pinId)V.sel=p.id;p.rot=settings.rot;p.cameraView={height:settings.height,tilt:settings.tilt};touch(p);
- c.optics={...CameraOptics.normalize(settings),lensId:settings.lensId||''};touch(c);
+ c.optics={...CameraOptics.normalize(settings),lensId:settings.lensId||''};c.exposure=FX3.normalize(settings.exposure);touch(c);
  finish('촬영 프리뷰',`CAM ${c.no} · ${c.optics.focal}mm 설정`);
  return {id:p.id};
 }
@@ -1056,7 +1057,7 @@ function openVenue(link){
     const [px,pz]=toM(pl,fx,fy),height=1.6,aim=CameraOptics.aim({x:px,z:pz,y:details.elevation(px,pz)+height},details.target);
     const lenses=S.gear.filter(g=>g.cat==='렌즈');
     const ref='@lens-check';
-    details.cameras.unshift({ref,x:fx,y:fy,height,...aim,lenses,optics:CameraOptics.initial(c?.optics,c?cameraLenses(c):lenses.slice(0,1)),
+    details.cameras.unshift({ref,x:fx,y:fy,height,...aim,lenses,exposure:c?.exposure,optics:CameraOptics.initial(c?.optics,c?cameraLenses(c):lenses.slice(0,1)),
       temporary:true,label:c?camName(c)+' · 가상 시점':'가상 시점',pos:hall?'좌측 FOH 기준 · 무대 중앙 방향':'도면 뒤쪽 기준 · 무대 방향'});
     details.requestedCamera=ref;
   }
