@@ -251,15 +251,24 @@ const hallSeating = (() => {
     shell.rotateX(-Math.PI/2);
     screen.add(new T.Mesh(shell,new T.MeshLambertMaterial({color:0x252629})));
 
-    const face=new T.PlaneGeometry(1,1,segments,1),vertices=face.attributes.position;
+    const face=new T.PlaneGeometry(1,1,segments,8),vertices=face.attributes.position;
+    const colors=[];
     for(let i=0;i<vertices.count;i++){
-      const a=vertices.getX(i)*faceWidth/radius;
-      vertices.setXYZ(i,radius*Math.sin(a),base+(vertices.getY(i)+.5)*faceHeight,radius*(1-Math.cos(a))+.012);
+      const u=vertices.getX(i),v=vertices.getY(i)+.5,a=u*faceWidth/radius;
+      vertices.setXYZ(i,radius*Math.sin(a),base+v*faceHeight,radius*(1-Math.cos(a))+.012);
+      const wash=Math.exp(-((u+.24)**2/.14+(v-.85)**2/.34));
+      const light=.71+.17*v+.24*wash;
+      colors.push(.31*light,.365*light,.39*light+.012*v);
     }
     vertices.needsUpdate=true;face.computeVertexNormals();
-    const image=new T.TextureLoader().load('media/stage-screen.webp',redraw);
-    image.encoding=T.sRGBEncoding;
-    const panel=new T.Mesh(face,new T.MeshBasicMaterial({map:image,toneMapped:false}));
+    face.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    // The four-by-two cabinet atlas is mipmapped so individual diodes resolve only up close.
+    const cabinet=new T.TextureLoader().load('media/led-cabinets.png',redraw);
+    cabinet.wrapS=cabinet.wrapT=T.RepeatWrapping;
+    cabinet.repeat.set(Math.round(faceWidth/.5)/4,Math.round(faceHeight)/2);
+    const panel=new T.Mesh(face,new T.MeshPhongMaterial({
+      map:cabinet,vertexColors:true,emissive:0x0d1115,specular:0x161a1d,shininess:12,toneMapped:false
+    }));
     panel.name='스크린 발광면';screen.add(panel);world.add(screen);
   }
 
