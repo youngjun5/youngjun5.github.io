@@ -326,7 +326,7 @@ function miniPlots(n){
     const data=imgOf(pl);
     const mini=`<div class="mini ${pl.gen==='hall'?'seating':''} ${V.cs3?'printonly':''}" style="aspect-ratio:${pl.w}/${pl.h}">${data?`<img src="${data}" style="position:absolute;inset:0;width:100%;height:100%">`:''}<svg viewBox="0 0 ${pl.w} ${pl.h}" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">${ps.filter(p=>p.kind==='area').map(p=>areaSVG(p,pl)).join('')}${ps.filter(p=>p.kind==='cam').map(p=>coneSVG(p,pl)).join('')}</svg><div class="marks">${ps.map(p=>markHTML(p)).join('')}</div></div>`;
     const v3=V.cs3?`<div class="cv3 noprint ${pl.gen==='hall'?'seating':''}" data-plan="${pl.id}"><canvas class="gl"></canvas><div class="marks m3"></div><div class="zoom"><button data-cvz="in">+</button><button data-cvz="out">−</button><button data-cvz="fit" aria-label="맞춤">${ic('fit',18)}</button></div></div>`:'';
-    const t=stageTeam(),ms=t?teamMem(t.id):[],voc=ms.filter(m=>propOf(m.part||'')==='mic'),band=ms.filter(m=>propOf(m.part||'')!=='mic');
+    const t=stageTeam(pl),ms=t?teamMem(t.id):[],voc=ms.filter(m=>propOf(m.part||'')==='mic'),band=ms.filter(m=>propOf(m.part||'')!=='mic');
     const body=ms.length?`${teamChips(t,teamSes(n))}<div class="prow">${voc.length?`<div class="side">${voc.map(luCard).join('')}</div>`:''}<div class="pmid">${v3}${mini}</div>${band.length?`<div class="side">${band.map(luCard).join('')}</div>`:''}</div>`:v3+mini;
     return `<div class="sec">카메라 플랏 · ${esc(pl.name)}${t&&ms.length?` · 무대 ${esc(t.name||'팀')} ${ms.length}명`:''}<span class="sp"></span><div class="seg noprint"><button data-cs3="0" class="${V.cs3?'':'on'}">2D</button><button data-cs3="1" class="${V.cs3?'on':''}">3D</button></div></div>${body}`;
   }).join('');
@@ -363,11 +363,11 @@ const photoOf=m=>m.iv?imgK('tm-'+m.id+'@'+m.iv):null;
 const hhmm=()=>{const t=new Date();return String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0');};
 const teamSes=n=>S.sched.filter(s=>s.day===n&&byId(S.teams,s.team)&&(!V.part||partOfTime(s.start)===V.part)).sort(byStart);
 /* 지금 무대 팀: 직접 고른 팀 > 오늘이면 진행 중(없으면 다음) 세션의 팀 > 그날 첫 세션의 팀 */
-function stageTeam(){
+function stageTeam(pl){
   if(V.team==='-')return null;
   const f=V.team&&byId(S.teams,V.team);if(f)return f;
   const current=byId(S.sched,dayRec(V.day).cue),team=current&&byId(S.teams,current.team);if(team)return team;
-  const l=teamSes(V.day);if(!l.length)return null;let s=l[0];
+  const l=teamSes(V.day);if(!l.length)return pl?byId(S.teams,S.proj.stageTeamByPlan?.[pl.id]):null;let s=l[0];
   if(todayN()===V.day){const hm=hhmm();s=l.find(x=>x.start<=hm&&hm<(x.end||'99'))||l.find(x=>x.start>hm)||l[l.length-1];}
   return byId(S.teams,s.team);
 }
@@ -406,7 +406,7 @@ function autoPlace(t,pl,all){
 }
 /* 플랏에 올라가는 팀 인원(저장되는 핀이 아니라 인원 데이터의 위치로 그리는 표시용 핀) */
 function tmPins(pl){
-  const t=stageTeam();if(!t||!pl)return [];
+  const t=stageTeam(pl);if(!t||!pl)return [];
   const ms=teamMem(t.id);if(ms.some(m=>!(m.at&&m.at[pl.id]))){autoPlace(t,pl,false);persist();}
   return ms.map(m=>({id:'tm-'+m.id,kind:'tm',plan:pl.id,m,x:m.at[pl.id].x,y:m.at[pl.id].y}));
 }
@@ -533,7 +533,7 @@ function buildPV(){
     const pa=e.target.closest('[data-pa]');if(pa){if(pa.dataset.pa==='add')addPlanMenu();else editPlan();return;}
     const mo=e.target.closest('[data-m]');if(mo){setMode(mo.dataset.m);return;}
     const z=e.target.closest('[data-z]');if(z){zoomBy(z.dataset.z);return;}
-    const tm=e.target.closest('[data-team]');if(tm){const t=stageTeam();V.team=tm.dataset.team?(t&&t.id===tm.dataset.team?'-':tm.dataset.team):null;render();return;}
+    const tm=e.target.closest('[data-team]');if(tm){const t=stageTeam(planNow());V.team=tm.dataset.team?(t&&t.id===tm.dataset.team?'-':tm.dataset.team):null;render();return;}
     const fl=e.target.closest('[data-f]');if(fl){V.filter=fl.dataset.f;V.sel=null;V.armed=null;render();return;}
   });
   bindGestures(PV.stage);
@@ -553,7 +553,7 @@ function updatePV(){
   const fb=$('[data-filter]',PV.el);fb.hidden=!pl;
   if(pl){const eff=pinsFor(V.day,V.part,pl.id),cnt=r=>eff.filter(p=>p.kind==='cam'&&rigsOf(byId(S.cams,p.ref)).includes(r)).length,tot=eff.filter(p=>p.kind!=='area').length;
     fb.innerHTML=`<button class="chip ${!V.filter?'on':''}" data-f="">전체 ${tot}</button>`+FILTERS.map(([r,l])=>`<button class="chip ${V.filter===r?'on':''}" data-f="${r}"><span style="width:9px;height:9px;border-radius:3px;background:${RIGC[r]}"></span>${l} ${cnt(r)}</button>`).join('')+
-      (S.teams.length?S.teams.map(t=>`<button class="chip ${(stageTeam()||{}).id===t.id?'on':''}" data-team="${t.id}">${ic('mic',14)}${esc(t.name||'팀')}</button>`).join('')+(V.team?`<button class="chip dash" data-team="">자동</button>`:''):'');}
+      (S.teams.length?S.teams.map(t=>`<button class="chip ${stageTeam(pl)?.id===t.id?'on':''}" data-team="${t.id}">${ic('mic',14)}${esc(t.name||'팀')}</button>`).join('')+(V.team?`<button class="chip dash" data-team="">자동</button>`:''):'');}
   $('[data-pa="edit"]',PV.el).hidden=!pl;$('.bigadd',PV.el).hidden=!!pl;PV.tray.hidden=!pl;PV.stage.classList.toggle('armed',!!V.armed);
   if(PV.seatMenu)PV.seatMenu.hidden=!m3||pl?.gen!=='hall';
   PV.world.hidden=!pl||m3;PV.gl.hidden=!pl||!m3;PV.m3.hidden=!pl||!m3;
@@ -811,13 +811,16 @@ function floorAt(ps,pl,mx,mz){
 /* 파트 이름으로 소품 고르기: 보컬→마이크 스탠드, 드럼→드럼 세트, 건반→키보드, 기타·베이스→기타 */
 const propOf=t=>({D:'drum',PERC:'drum',K:'keys',B:'gtr','A.G':'gtr','E.G':'gtr',V:'mic',WL:'mic'})[partKey(String(t||'').trim())]||'';
 /* 화면 표기용 파트 영어 약자: D 드럼 · B 베이스 · K 건반 · A.G 어쿠스틱 · E.G 일렉 · V 보컬 (번호는 유지: EG1 → E.G1) */
-const partKey=t=>/드럼|drum|^D\d*$/i.test(t)?'D':/퍼커션|perc|카혼|cajon/i.test(t)?'PERC':/베이스|bass|^B\d*$/i.test(t)?'B':/건반|키보드|keys?\b|^K\d*$|piano|피아노|신스|synth|오르간|organ/i.test(t)?'K'
+const partKey=t=>/드럼|drum|^D\d*$/i.test(t)?'D':/퍼커션|perc|카혼|cajon/i.test(t)?'PERC':/베이스|bass|^B\d*$/i.test(t)?'B':/건반|키보드|keys?\b|^K\d*$|piano|피아노|신스|신디|synth|오르간|organ/i.test(t)?'K'
   :/어쿠스틱|통기타|acoustic|^A\.?G/i.test(t)?'A.G':/일렉|electric|^E\.?G|기타|guitar|gtr/i.test(t)?'E.G':/^WL$|인도|worship ?leader/i.test(t)?'WL':/보컬|vocal|싱어|sing|BGV|코러스|찬양|^V\d*$/i.test(t)?'V':'';
 const partCode=t=>{t=String(t||'').trim();const k=partKey(t);return k?(k==='WL'?k:k+((t.match(/\d+/)||[''])[0])):t;};
 /* 팀 인원 3D: 그 사람 색의 사람 모양 + 파트 소품. 무대 높이 위에 서고, 무대 앞쪽(+z)을 본다 */
-/* 3D 사람 모형 크기 배율: 화면을 멀리 볼수록 크게(홀 전체 화면에서도 무대 인원이 보이게), 가까이 보면 1.4배까지 줄어든다.
-   목표: 사람 키가 화면에서 약 64px(홀 전체를 봐도 또렷하게). 시야각 38° 기준, 최대 14배 */
-const figScale=X=>{const h=X.stage.getBoundingClientRect().height||400;return clamp(64*X.th.dist*2*Math.tan(19*Math.PI/180)/(h*1.76),1.4,14);};
+/* KINTEX 무대는 미터 단위 모형과 멤버 라벨을 사용한다. 다른 플랏은 기존 거리별 배율을 사용한다. */
+function figScale(X){
+  if(planOf(X)?.gen==='hall')return 1;
+  const h=X.stage.getBoundingClientRect().height||400;
+  return clamp(64*X.th.dist*2*Math.tan(19*Math.PI/180)/(h*1.76),1.4,14);
+}
 function member3D(p,pl,ps,op){
   const T=THREE,[mx,mz]=toM(pl,p.x,p.y),fl=floorAt(ps,pl,mx,mz),g=new T.Group(),col=new T.Color(mcol(p.m)),D=0x334155,GOLD=0xd4a017;
   const A=(geo,c,x,y,z,rx,rz)=>{const m=new T.Mesh(geo,new T.MeshLambertMaterial({color:c,transparent:op<1,opacity:op}));m.position.set(x,y,z);if(rx)m.rotation.x=rx;if(rz)m.rotation.z=rz;g.add(m);};
@@ -1024,10 +1027,10 @@ function assignedLocations(cams){
 const leadersOf=s=>(s.leaders||[]).map(id=>byId(S.tmem,id)).filter(Boolean);
 const leaderNames=s=>leadersOf(s).map(m=>m.name||m.part+' 담당 미정').join(' · ');
 function hallData(requestedCamera=''){
- const pl=previewPlan(requestedCamera),t=stageTeam(),song=byId(S.songs,dayRec(V.day).song);
- const members=(t?teamMem(t.id):[]).map(m=>({...m,...(m.at?.[pl?.id]||{})})).filter(m=>Number.isFinite(m.x)&&Number.isFinite(m.y));
+ const pl=previewPlan(requestedCamera),performers=tmPins(pl),song=byId(S.songs,dayRec(V.day).song);
+ const members=performers.map(({m,x,y})=>({...m,x,y}));
  const cameras=pl?pinsFor(V.day,V.part,pl.id).filter(p=>p.kind==='cam').map(p=>{const c=byId(S.cams,p.ref);return {...p,no:c.no,pos:c.pos,operator:opOf(c)?.name||'',optics:cameraOptics(c,p),exposure:c.exposure,lenses:cameraLenses(c),height:p.cameraView?.height??RIGH[rig0(c)]??1.6,tilt:p.cameraView?.tilt};}):[];
- return {members,cameras,pl,requestedCamera,viewer,active:song&&song.segment===dayRec(V.day).cue?song.leaders:[],saveCamera:viewer?null:saveCameraPreview};
+ return {members,performers,cameras,pl,requestedCamera,viewer,active:song&&song.segment===dayRec(V.day).cue?song.leaders:[],saveCamera:viewer?null:saveCameraPreview};
 }
 function saveCameraPreview(pinId,settings){
  const c=byId(S.cams,settings.ref);let p=byId(S.pins,pinId);
@@ -1061,7 +1064,7 @@ function openVenue(link){
       temporary:true,label:c?camName(c)+' · 가상 시점':'가상 시점',pos:hall?'좌측 FOH 기준 · 무대 중앙 방향':'도면 뒤쪽 기준 · 무대 방향'});
     details.requestedCamera=ref;
   }
-  details.pins=[...pinsFor(V.day,V.part,pl.id).filter(p=>p.kind!=='cam'),...tmPins(pl)];
+  details.pins=[...pinsFor(V.day,V.part,pl.id).filter(p=>p.kind!=='cam'),...details.performers];
   details.makeReference=()=>{
     const figure=member3D({x:f[0],y:f[1],m:{col:4}},pl,details.pins,1);
     const bounds=new THREE.Box3().setFromObject(figure);
@@ -1123,11 +1126,16 @@ function floorDiagram(cams,day){
  const custom=imgOf(pl);
  const areas=pins.filter(p=>p.kind==='area');
  const shapes=areas.filter(p=>!isHallPlan(pl)||p.id!=='stage1').map(p=>{const [x,y]=xy(p),[wm,hm]=mPerFrac(pl),w=(p.w||10)/wm*pw,h=(p.d||5)/hm*ph;return `<g transform="translate(${x} ${y}) rotate(${safeNumber(p.rot)})"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="#181818" stroke="#fff" stroke-width="1.5"/><path d="M${-w/2} ${h/2-4}h${w}" stroke="#fff"/><text class="area-text" y="5" text-anchor="middle">${esc(p.name||'구역')}</text></g>`;}).join('');
+ const team=stageTeam(pl);
+ const members=team?teamMem(team.id).filter(m=>m.at?.[pl.id]).map(m=>{
+   const [x,y]=xy(m.at[pl.id]),label=esc([m.part,m.name].filter(Boolean).join(' · '));
+   return `<circle class="stage-member" cx="${x}" cy="${y}" r="2.6" fill="${mcol(m)}" stroke="#262729" stroke-width=".9" role="img" aria-label="${label}"><title>${label}</title></circle>`;
+ }).join(''):'';
  const markers=pins.filter(p=>p.kind==='cam'&&cams.some(c=>c.id===p.ref)).map(p=>{
    const c=byId(cams,p.ref),[x,y]=xy(p);
    const length=clamp((p.rng??.22)*pw,14,400),side=length*Math.tan(cameraFov(p)*Math.PI/360);
    return `<g transform="translate(${x} ${y})"><g transform="rotate(${safeNumber(p.rot)})"><path d="M0 0 L${-side} ${-length} Q0 ${-length*1.13} ${side} ${-length}Z" fill="none" stroke="#fff" stroke-width="1.5"/></g><rect x="-23" y="-12" width="46" height="24" rx="4" fill="#181818" stroke="#fff"/><text fill="#fff" text-anchor="middle" y="4" class="marker">C${String(c.no).padStart(2,'0')}</text></g>`;}).join('');
- return `<svg class="floor" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(pl.name)} 카메라 배치도"><defs><pattern id="draftGrid" patternUnits="userSpaceOnUse" width="24" height="24"><path d="M0 3V0h3" fill="none" stroke="#fff" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="#000"/><rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="url(#draftGrid)" stroke="#fff"/>${custom?`<image x="${ox}" y="${oy}" width="${pw}" height="${ph}" href="${esc(custom)}"/>`:''}${shapes}${markers}</svg>`;
+ return `<svg class="floor" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(pl.name)} 카메라 배치도"><defs><pattern id="draftGrid" patternUnits="userSpaceOnUse" width="24" height="24"><path d="M0 3V0h3" fill="none" stroke="#fff" stroke-width="1"/></pattern></defs><rect width="100%" height="100%" fill="#000"/><rect x="${ox}" y="${oy}" width="${pw}" height="${ph}" fill="url(#draftGrid)" stroke="#fff"/>${custom?`<image x="${ox}" y="${oy}" width="${pw}" height="${ph}" href="${esc(custom)}"/>`:''}${shapes}${markers}${members}</svg>`;
 }
 function setupEventArt(){
   const video=$('#event-art video'), toggle=$('[data-film-toggle]'), expand=$('[data-film-expand]');
@@ -1519,7 +1527,8 @@ function boot(){
     const tp=e.target.closest('[data-tp]');if(tp){const m=byId(S.tmem,tp.dataset.tp);if(m)pickImage(async({data})=>{const iv=now();await putK('tm-'+m.id+'@'+iv,data);m.iv=iv;touch(m);save();render();},400);return;}
     const mk=e.target.closest('[data-mk]');
     if(mk){const t=byId(S.teams,mk.dataset.mk);if(!t)return;const ms=teamMem(t.id);if(!ms.length){toast('인원을 먼저 추가하세요');return;}
-      const pl=planNow();t.done=true;touch(t);V.team=t.id;if(pl)autoPlace(t,pl,true);save();
+      const pl=planNow();t.done=true;touch(t);V.team=t.id;
+      if(pl){autoPlace(t,pl,true);S.proj.stageTeamByPlan={...S.proj.stageTeamByPlan,[pl.id]:t.id};touch(S.proj);}save();
       if(!pl){render();toast('팀 생성 · 플랏에 도면을 올리면 무대에 배치돼요',2400);return;}
       V.tab='plot';saveUI();render();toast(`${t.name||'팀'} · 무대에 ${ms.length}명 배치 — 끌어서 위치 조정`,2600);return;}
     const ms=e.target.closest('[data-ms]');if(ms){pickMulti(ms.dataset.ms,byId(S.cams,ms.dataset.id));return;}
