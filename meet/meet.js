@@ -83,7 +83,7 @@ el('entry').addEventListener('submit', async event => {
       controlbarspace: '1', hidehome: '1', screensharetype: '1'
     });
     // A nonempty value identifies a custom relay pool.
-    if (el('relay').checked) config.set('relay', '');
+    if (el('relay')?.checked) config.set('relay', '');
     if (el('audio-only').checked) config.set('miconly', '1');
     if (!el('devices').checked) config.set('autostart', '1');
     const label = el('name').value.trim();
@@ -127,7 +127,7 @@ el('copy').addEventListener('click', async () => {
   }
 });
 el('retry').addEventListener('click', () => {
-  el('relay-option').hidden = false;
+  el('relay-option')?.removeAttribute('hidden');
   returnToLobby('같은 회의실에 다시 입장해 연결을 복구하세요.');
 });
 el('external').addEventListener('click', () => {
