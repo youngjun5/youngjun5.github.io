@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#171c1e" />
+    <title>조명 스튜디오 · CARECENTER</title>
+    <link rel="icon" href="../icon-192.png" />
+    <link rel="stylesheet" href="./studio.css" />
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="../"
+        ><svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+          <rect width="32" height="32" rx="7" fill="#c7eb81" />
+          <path d="m6 22 7-14h6l-7 14zm10 0 7-14h4l-7 14z" fill="#202920" /></svg
+        >CARECENTER</a
+      ><span class="crumb">/ &nbsp; 촬영 도구</span>
+      <div class="actions">
+        <button id="historyUndo" title="실행 취소 (⌘Z)">↶</button
+        ><button id="historyRedo" title="다시 실행 (⇧⌘Z)">↷</button><span class="divider"></span
+        ><button id="files">프로젝트 파일 ▾</button><button class="primary" id="export">내보내기 ↗</button>
+      </div>
+    </header>
+    <main>
+      <section class="heading">
+        <div>
+          <div class="eyebrow"><i></i> LIGHTING STUDIO</div>
+          <h1>조명 스튜디오<span>.</span></h1>
+        </div>
+        <div class="setupRow">
+          <span id="saved" role="status">이 기기에 저장됨</span
+          ><select id="setups" aria-label="촬영 셋업"></select
+          ><button id="manage" title="셋업 관리">셋업 관리</button>
+        </div>
+      </section>
+      <section class="monitors">
+        <article class="monitor">
+          <div class="panelHead">
+            <h2><span class="icon">⌖</span> 평면 배치도</h2>
+            <span class="meta" id="roomSize"></span>
+          </div>
+          <div class="plotView">
+            <svg
+              id="plan"
+              xmlns="http://www.w3.org/2000/svg"
+              aria-label="촬영 평면도. 장비를 끌어 배치합니다."
+            ></svg>
+            <div class="scale">⊢ 1칸 1 m</div>
+          </div>
+          <div class="bar">
+            <div class="segment" id="tools">
+              <button data-tool="move" class="active">이동</button><button data-tool="wall">벽 그리기</button
+              ><button data-tool="measure">거리 측정</button>
+            </div>
+            <div class="zoom">
+              <button id="minus" aria-label="축소">−</button><button id="fit" title="화면 맞춤">100%</button
+              ><button id="plus" aria-label="확대">+</button>
+            </div>
+          </div>
+        </article>
+        <article class="monitor">
+          <div class="panelHead">
+            <h2><span class="icon">▣</span> 촬영 모니터</h2>
+            <div class="segment" id="modes">
+              <button class="active" data-mode="camera">카메라 프레임</button
+              ><button data-mode="orbit">3D 세트</button>
+            </div>
+          </div>
+          <div class="screen">
+            <div class="frame">
+              <canvas id="screen" aria-label="조명과 그림자가 적용된 3D 미리보기"></canvas>
+              <div class="marks" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+            </div>
+            <p id="stageMessage" role="status">3D 세트를 불러오는 중…</p>
+          </div>
+          <div class="bar">
+            <div class="feed"><i></i><span id="feed">CAMERA</span></div>
+            <select id="cameras" aria-label="모니터 카메라"></select
+            ><span id="lens" class="meta"></span>
+          </div>
+        </article>
+      </section>
+      <section class="workbench">
+        <article>
+          <div class="panelHead">
+            <h2>장비 목록 <small id="count"></small></h2>
+            <button class="add" id="add">＋ 장비 추가</button>
+          </div>
+          <div id="list" class="list"></div>
+        </article>
+        <article>
+          <div class="panelHead">
+            <h2>선택 항목</h2>
+            <div class="miniActions">
+              <button id="duplicate">복제</button><button id="remove">삭제</button>
+            </div>
+          </div>
+          <div id="inspector"></div>
+        </article>
+      </section>
+      <footer>
+        <span>CARE CENTER &nbsp;/&nbsp; LIGHTING STUDIO</span><button id="help">사용법 · 모델 정보</button>
+      </footer>
+    </main>
+    <dialog id="dialog">
+      <div class="dialogHead">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" aria-label="닫기">✕</button>
+      </div>
+      <div id="dialogBody"></div>
+    </dialog>
+    <input hidden type="file" id="obj" accept=".obj,text/plain" /><input
+      hidden
+      type="file"
+      id="upload"
+      accept="application/json,.json"
+    />
+    <div id="toast" role="status" hidden></div>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>
