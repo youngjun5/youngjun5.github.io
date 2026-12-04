@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#152c25">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src https://vdo.ninja; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>팀 화상회의 · CARECENTER</title>
+  <link rel="icon" href="../icon-192.png">
+  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./meet.css">
+  <script defer src="./meet.js"></script>
+</head>
+<body>
+<main id="lobby">
+  <nav><a href="../">← 케어센터</a></nav>
+  <article>
+    <div class="symbol" aria-hidden="true"><i></i></div>
+    <h1>팀 화상회의</h1>
+    <p class="intro">회의를 만들고 초대 링크를 팀원에게 공유하세요.</p>
+    <form id="entry">
+      <label for="name">회의에서 사용할 이름 <small>선택</small></label>
+      <input id="name" maxlength="40" autocomplete="off" placeholder="예: 지은">
+      <label class="check"><input type="checkbox" id="devices"> 입장 전 마이크·카메라 선택</label>
+      <label class="check"><input type="checkbox" id="audio-only"> 카메라 없이 음성으로 참여</label>
+      <section id="invited" hidden>
+        <p>초대받은 회의실에 입장합니다.</p>
+      </section>
+      <button id="enter" class="primary" type="submit">새 회의 만들고 입장</button>
+      <p class="hint">입장하면 브라우저에서 선택한 장치의 사용 권한을 요청합니다.</p>
+    </form>
+    <details id="manual"><summary>받은 초대 링크로 입장</summary>
+      <form id="lookup">
+        <label for="invite-input">케어센터 회의 초대 링크</label>
+        <input type="text" id="invite-input" placeholder="초대 링크 붙여넣기" autocomplete="off" spellcheck="false" required>
+        <button type="submit">초대 확인</button>
+      </form>
+    </details>
+    <a id="fresh" href="./" hidden>새 회의 만들기로 돌아가기</a>
+    <p id="notice" role="status"></p>
+  </article>
+  <footer>무료 통화 서비스 VDO.Ninja를 사용합니다. 초대 링크를 가진 사람은 누구나 입장할 수 있습니다. <a href="https://docs.vdo.ninja/help/privacy-and-security-details" target="_blank" rel="noopener noreferrer">서비스 개인정보 안내 ↗</a></footer>
+</main>
+<main id="call" hidden aria-label="회의실">
+  <header>
+    <strong>팀 화상회의</strong>
+    <button type="button" id="copy">초대 링크 복사</button>
+    <details id="options"><summary>연결 도움</summary><div>
+      <p>화면이 멈추거나 장치 권한이 막히면 같은 회의실에 다시 입장하세요.</p>
+      <button id="retry">장치 선택 후 재입장</button>
+      <button id="external">브라우저에서 직접 연결</button>
+    </div></details>
+    <button id="leave">나가기</button>
+  </header>
+  <div id="stage"></div>
+  <p id="call-status" role="status"></p>
+</main>
+<dialog id="share"><form method="dialog"><label for="share-url">팀원에게 보낼 초대 링크</label><input readonly id="share-url"><button>닫기</button></form></dialog>
+</body>
+</html>

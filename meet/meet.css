@@ -1,0 +1,321 @@
+:root {
+  color-scheme:light;
+  font:16px/1.55 "Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  color:#152c25;
+  background:#f4f5f0;
+}
+
+* {
+  box-sizing:border-box;
+}
+
+body {
+  margin:0;
+}
+
+[hidden] {
+  display:none!important;
+}
+
+button, input, summary {
+  font:inherit;
+}
+
+a {
+  color:inherit;
+}
+
+button,summary {
+  cursor:pointer;
+}
+
+button {
+  border:1px solid #b5c4bb;
+  border-radius:9px;
+  color:inherit;
+  background:white;
+  padding:.56rem .95rem;
+  font-weight:650;
+}
+
+button:hover {
+  background:#e7eee8;
+}
+
+:focus-visible {
+  outline:3px solid #25876c;
+  outline-offset:3px;
+}
+
+#lobby {
+  max-width:540px;
+  margin:auto;
+  padding:clamp(1.2rem,5vh,3.6rem) 1.1rem 2rem;
+}
+
+nav a {
+  text-decoration:none;
+  color:#465c50;
+}
+
+nav {
+  margin-bottom:1.5rem;
+}
+
+article {
+  border:1px solid #ced8d0;
+  border-radius:20px;
+  background:#fff;
+  padding:clamp(1.4rem,5vw,2.5rem);
+  box-shadow:0 12px 42px #203c2810;
+}
+
+.symbol {
+  width:48px;
+  height:48px;
+  border-radius:14px;
+  background:#d9eee1;
+  display:grid;
+  place-items:center;
+}
+
+.symbol i {
+  display:block;
+  width:21px;
+  height:16px;
+  border:2px solid #254d3a;
+  border-radius:4px;
+  position:relative;
+  margin-right:6px;
+}
+
+.symbol i:after {
+  content:"";
+  position:absolute;
+  width:6px;
+  height:11px;
+  left:19px;
+  top:1px;
+  background:#254d3a;
+  clip-path:polygon(0 28%,100% 0,100% 100%,0 72%);
+}
+
+h1 {
+  font-size:clamp(2rem,6vw,2.65rem);
+  letter-spacing:-.065em;
+  margin:.85rem 0 0;
+  line-height:1.2;
+}
+
+.intro {
+  color:#506359;
+  margin:.6rem 0 1.8rem;
+}
+
+label {
+  display:block;
+  font-weight:650;
+}
+
+small {
+  color:#627168;
+  font-weight:400;
+  font-size:.8rem;
+}
+
+input:not([type=checkbox]) {
+  width:100%;
+  border:1px solid #a8b9af;
+  background:#fff;
+  color:#172b23;
+  border-radius:9px;
+  padding:.68rem .85rem;
+  margin:.4rem 0;
+  min-width:0;
+}
+
+.check {
+  display:flex;
+  align-items:center;
+  gap:.45rem;
+  font-weight:500;
+  margin:.65rem 0 1.2rem;
+}
+
+.check input {
+  width:17px;
+  height:17px;
+  accent-color:#215940;
+}
+
+.primary {
+  width:100%;
+  background:#205b42;
+  color:#fff;
+  border:0;
+  padding:.82rem;
+}
+
+.primary:hover {
+  background:#154831;
+}
+
+button:disabled {
+  opacity:.55;
+}
+
+.hint,footer {
+  font-size:.84rem;
+  color:#596a60;
+}
+
+.hint {
+  margin:.6rem 0 1.3rem;
+}
+
+footer {
+  padding:1.3rem .5rem;
+}
+
+footer a {
+  white-space:nowrap;
+}
+
+#manual,#fresh {
+  border-top:1px solid #dbe2dc;
+  padding-top:.9rem;
+}
+
+#fresh {
+  display:block;
+}
+
+#manual form {
+  padding-top:.8rem;
+}
+
+#manual button,dialog button {
+  margin-top:.4rem;
+}
+
+#invited {
+  color:#205b42;
+}
+
+#notice:empty {
+  display:none;
+}
+
+#call {
+  height:100vh;
+  height:100dvh;
+  display:flex;
+  flex-direction:column;
+  background:#101514;
+  color:white;
+}
+
+header {
+  z-index:1;
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:.5rem;
+  padding:.55rem max(.65rem,env(safe-area-inset-right)) .55rem max(.65rem,env(safe-area-inset-left));
+  background:#182c25;
+}
+
+header strong {
+  margin-right:auto;
+}
+
+header button,header summary {
+  color:white;
+  background:#254239;
+  border:1px solid #567166;
+  border-radius:7px;
+  padding:.44rem .7rem;
+  font-size:.9rem;
+}
+
+header button:hover {
+  background:#365749;
+}
+
+#leave {
+  color:#ffd9d3;
+}
+
+#stage,#stage iframe {
+  flex:1;
+  width:100%;
+  min-height:0;
+  border:0;
+  display:flex;
+}
+
+#options {
+  position:relative;
+}
+
+#options div {
+  position:absolute;
+  width:min(270px,92vw);
+  right:0;
+  top:calc(100% + .6rem);
+  background:#20382e;
+  padding:.9rem;
+  border-radius:8px;
+  box-shadow:0 8px 24px #0005;
+}
+
+#options p {
+  margin:0 0 .7rem;
+}
+
+#options button {
+  width:100%;
+  margin:.18rem 0;
+}
+
+#call-status:not(:empty) {
+  position:fixed;
+  bottom:4.5rem;
+  align-self:center;
+  background:#163c2d;
+  padding:.55rem 1rem;
+  border-radius:8px;
+  pointer-events:none;
+}
+
+#call-status:empty {
+  display:none;
+}
+
+dialog {
+  width:min(440px,90vw);
+  border:1px solid #afc1b5;
+  border-radius:12px;
+}
+
+dialog::backdrop {
+  background:#0e211986;
+}
+
+@media(max-width:520px) {
+  header {
+    gap:.3rem;
+  }
+  header strong {
+    font-size:.85rem;
+  }
+  header button,header summary {
+    font-size:.8rem;
+    padding:.55rem .4rem;
+  }
+  #options div {
+    position:fixed;
+    right:.5rem;
+    top:3.2rem;
+  }
+}
