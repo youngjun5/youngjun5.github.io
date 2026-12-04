@@ -59,6 +59,9 @@ nav a {
 }
 
 nav {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
   margin-bottom:1.5rem;
 }
 
@@ -71,33 +74,8 @@ article {
 }
 
 .symbol {
-  width:48px;
-  height:48px;
-  border-radius:14px;
-  background:#d9eee1;
-  display:grid;
-  place-items:center;
-}
-
-.symbol i {
   display:block;
-  width:21px;
-  height:16px;
-  border:2px solid #254d3a;
-  border-radius:4px;
-  position:relative;
-  margin-right:6px;
-}
-
-.symbol i:after {
-  content:"";
-  position:absolute;
-  width:6px;
-  height:11px;
-  left:19px;
-  top:1px;
-  background:#254d3a;
-  clip-path:polygon(0 28%,100% 0,100% 100%,0 72%);
+  border-radius:12px;
 }
 
 h1 {

@@ -77,11 +77,19 @@ el('entry').addEventListener('submit', async event => {
     const config = new URLSearchParams({
       room: 'care' + material.slice(0, 32), password: material.slice(32), webcam: '1',
       // Share the viewing budget across all cameras as participants join.
-      quality: '2', fps: '15', roombitrate: '400', totalroombitrate: '1500',
+      quality: '2', fps: '15', roombitrate: '12000', totalroombitrate: '1500',
       controlroombitrate: '1', language: 'kr', screensharebutton: '1',
       chatbutton: '1', nofileshare: '1', nowebsite: '1', nohangupbutton: '1',
-      controlbarspace: '1', hidehome: '1', screensharetype: '1'
+      controlbarspace: '1', hidehome: '1', screensharetype: '1',
+      screensharequality: '2160p', screensharefps: '15', screensharecontenthint: 'detail'
     });
+    if (el('uhd')?.checked === false) {
+      config.set('screensharebitrate', '1000');
+    } else {
+      config.set('screensharebitrate', '12000');
+      config.set('sharperscreen', '1');
+      config.set('scale', '100');
+    }
     // A nonempty value identifies a custom relay pool.
     if (el('relay')?.checked) config.set('relay', '');
     if (el('audio-only').checked) config.set('miconly', '1');
@@ -151,3 +159,36 @@ window.addEventListener('pageshow', event => {
 roomKey = readInvite(location.href);
 renderLobby();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+
+const installButton = el('install');
+if (installButton) {
+  let installPrompt;
+  const standalone = window.matchMedia('(display-mode: standalone)');
+  const refreshInstall = () => {
+    const mac = /Mac/.test(navigator.platform) && navigator.maxTouchPoints < 2;
+    installButton.hidden = standalone.matches || (!mac && !installPrompt);
+    installButton.textContent = mac ? 'Dock에 추가' : '앱 설치';
+  };
+  window.addEventListener('beforeinstallprompt', event => {
+    event.preventDefault();
+    installPrompt = event;
+    refreshInstall();
+  });
+  window.addEventListener('appinstalled', () => {
+    installPrompt = null;
+    installButton.hidden = true;
+  });
+  installButton.addEventListener('click', async () => {
+    if (!installPrompt) {
+      el('install-help').showModal();
+      return;
+    }
+    const prompt = installPrompt;
+    installPrompt = null;
+    await prompt.prompt();
+    if ((await prompt.userChoice).outcome === 'accepted') installButton.hidden = true;
+    else refreshInstall();
+  });
+  standalone.addEventListener('change', refreshInstall);
+  refreshInstall();
+}

@@ -6,25 +6,26 @@
   <meta name="theme-color" content="#152c25">
   <meta name="referrer" content="no-referrer">
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; frame-src https://vdo.ninja; object-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>팀 화상회의 · CARECENTER</title>
-  <link rel="icon" href="../icon-192.png">
-  <link rel="apple-touch-icon" href="../apple-touch-icon.png">
+  <title>미팅코너즈</title>
+  <link rel="icon" href="./phone-192.png">
+  <link rel="apple-touch-icon" href="./phone-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./meet.css">
-  <script defer src="./meet.js?v=2"></script>
+  <link rel="stylesheet" href="./meet.css?v=2">
+  <script defer src="./meet.js?v=3"></script>
 </head>
 <body>
 <main id="lobby">
-  <nav><a href="../">← 케어센터</a></nav>
+  <nav><a href="../">← 케어센터</a><button type="button" id="install" hidden>앱 설치</button></nav>
   <article>
-    <div class="symbol" aria-hidden="true"><i></i></div>
-    <h1>팀 화상회의</h1>
+    <img class="symbol" src="./phone-192.png" width="48" height="48" alt="">
+    <h1>미팅코너즈</h1>
     <p class="intro">주최자 포함 10명까지 함께할 수 있습니다. 회의를 만들고 초대 링크를 공유하세요.</p>
     <form id="entry">
       <label for="name">회의에서 사용할 이름 <small>선택</small></label>
       <input id="name" maxlength="40" autocomplete="off" placeholder="예: 지은">
       <label class="check"><input type="checkbox" id="devices"> 입장 전 마이크·카메라 선택</label>
       <label class="check"><input type="checkbox" id="audio-only"> 카메라 없이 음성으로 참여</label>
+      <label class="check"><input type="checkbox" id="uhd" checked> 공유 화면을 최대 4K로 받기</label>
       <label class="check" id="relay-option" hidden><input type="checkbox" id="relay"> 무료 중계 서버로 연결</label>
       <section id="invited" hidden>
         <p>초대받은 회의실에 입장합니다.</p>
@@ -44,11 +45,18 @@
   </article>
   <footer>무료 통화 서비스 VDO.Ninja를 사용합니다. 초대 링크를 가진 사람은 누구나 입장할 수 있습니다. <a href="https://docs.vdo.ninja/help/privacy-and-security-details" target="_blank" rel="noopener noreferrer">서비스 개인정보 안내 ↗</a></footer>
 </main>
+<dialog id="install-help">
+  <form method="dialog"><strong>Mac Dock에 미팅코너즈 추가</strong>
+    <p>macOS Sonoma 14 이상에서 Safari에서 <a href="./" target="_blank" rel="noopener">미팅코너즈 시작 화면</a>을 열고 메뉴 막대의 <b>파일 → Dock에 추가</b>를 선택하세요.</p>
+    <button autofocus>닫기</button>
+  </form>
+</dialog>
 <main id="call" hidden aria-label="회의실">
   <header>
-    <strong>팀 화상회의</strong>
+    <strong>미팅코너즈</strong>
     <button type="button" id="copy">초대 링크 복사</button>
     <details id="options"><summary>연결 도움</summary><div>
+      <p>4K로 공유하려면 3840 × 2160 이상의 화면을 선택하세요. 수신 화질은 회선과 기기에 따라 달라집니다.</p>
       <p>일부 팀원의 영상이나 소리가 계속 빠지면 재입장할 때 ‘무료 중계 서버로 연결’을 선택하세요.</p>
       <button id="retry">장치 선택 후 재입장</button>
       <button id="external">브라우저에서 직접 연결</button>
