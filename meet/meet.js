@@ -88,6 +88,7 @@ el('entry').addEventListener('submit', async event => {
     } else {
       config.set('screensharebitrate', '12000');
       config.set('sharperscreen', '1');
+      config.set('degrade', 'maintain-resolution');
       config.set('scale', '100');
     }
     // A nonempty value identifies a custom relay pool.
