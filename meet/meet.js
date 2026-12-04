@@ -76,10 +76,14 @@ el('entry').addEventListener('submit', async event => {
     const material = toHex(new Uint8Array(digest));
     const config = new URLSearchParams({
       room: 'care' + material.slice(0, 32), password: material.slice(32), webcam: '1',
-      quality: '2', roombitrate: '400', language: 'kr', screensharebutton: '1',
+      // Share the viewing budget across all cameras as participants join.
+      quality: '2', fps: '15', roombitrate: '400', totalroombitrate: '1500',
+      controlroombitrate: '1', language: 'kr', screensharebutton: '1',
       chatbutton: '1', nofileshare: '1', nowebsite: '1', nohangupbutton: '1',
       controlbarspace: '1', hidehome: '1', screensharetype: '1'
     });
+    // A nonempty value identifies a custom relay pool.
+    if (el('relay').checked) config.set('relay', '');
     if (el('audio-only').checked) config.set('miconly', '1');
     if (!el('devices').checked) config.set('autostart', '1');
     const label = el('name').value.trim();
@@ -122,7 +126,10 @@ el('copy').addEventListener('click', async () => {
     el('share-url').select();
   }
 });
-el('retry').addEventListener('click', () => returnToLobby('같은 회의실에 다시 입장해 장치를 선택하세요.'));
+el('retry').addEventListener('click', () => {
+  el('relay-option').hidden = false;
+  returnToLobby('같은 회의실에 다시 입장해 연결을 복구하세요.');
+});
 el('external').addEventListener('click', () => {
   if (destination) {
     const direct = new URL(destination);
