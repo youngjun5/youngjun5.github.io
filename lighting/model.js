@@ -98,10 +98,28 @@ export function setup(preset = 'interview', name) {
     fill.power = 5
     rim.gel = '#80b2ff'
   }
+  if (preset === 'wb') {
+    key.kelvin = 3200
+    key.power = 65
+    rim.name = '백라이트'
+    rim.kelvin = 8500
+    rim.power = 55
+    rim.x = 1.3
+    rim.z = -0.35
+    rim.h = 1.95
+    aim(rim, { x: 0, z: 0, h: 1.58 })
+    items = items.filter((i) => i !== fill)
+    cam.wb = { source: key.id, point: [0.523, 0.44] }
+  }
   if (preset === 'empty') items = [cam]
   return {
     id: crypto.randomUUID(),
-    name: name || { interview: '인터뷰 · 3점 조명', split: '사이드 라이트', empty: '빈 세트' }[preset],
+    ...(preset === 'wb' ? { ambient: 0 } : {}),
+    name:
+      name ||
+      { interview: '인터뷰 · 3점 조명', split: '사이드 라이트', empty: '빈 세트', wb: '혼합광 WB 실습' }[
+        preset
+      ],
     width: 8,
     depth: 7,
     activeCamera: cam.id,
@@ -116,6 +134,8 @@ export function validate(doc) {
     new Set(ids).size === ids.length
   if (!unique(doc.setups.map((s) => s.id))) throw Error('셋업 ID가 올바르지 않습니다.')
   for (const s of doc.setups) {
+    if (s.ambient !== undefined && (!Number.isFinite(s.ambient) || s.ambient < 0 || s.ambient > 2))
+      throw Error('환경광 수치를 확인해 주세요.')
     if (s.room && !validRoom(s.room)) throw Error('공간 모델의 좌표를 확인해 주세요.')
     if (
       typeof s.name !== 'string' ||
@@ -142,6 +162,31 @@ export function validate(doc) {
         throw Error('동선 마크를 확인해 주세요.')
       if (o.mount !== undefined && !Object.hasOwn(mounts, o.mount))
         throw Error('카메라 지지대를 확인해 주세요.')
+      if (o.wb !== undefined) {
+        const w = o.wb
+        if (
+          o.kind !== 'camera' ||
+          !w ||
+          typeof w !== 'object' ||
+          Array.isArray(w) ||
+          (w.source !== undefined && typeof w.source !== 'string') ||
+          (w.point !== undefined &&
+            (!Array.isArray(w.point) ||
+              w.point.length !== 2 ||
+              !w.point.every((n) => Number.isFinite(n) && n >= 0 && n <= 1))) ||
+          (w.held !== undefined &&
+            (!w.held ||
+              !['key', 'mixed'].includes(w.held.from) ||
+              !Array.isArray(w.held.gains) ||
+              w.held.gains.length !== 3 ||
+              !w.held.gains.every((n) => Number.isFinite(n) && n > 0 && n <= 128) ||
+              !(
+                w.held.kelvin === null ||
+                (Number.isFinite(w.held.kelvin) && w.held.kelvin >= 2000 && w.held.kelvin <= 10000)
+              )))
+        )
+          throw Error('카메라의 WB 설정을 확인해 주세요.')
+      }
       const base = make(o.kind)
       for (const [key, value] of Object.entries(base)) {
         if (typeof value === 'number' && (!Number.isFinite(o[key]) || Math.abs(o[key]) > 100000))

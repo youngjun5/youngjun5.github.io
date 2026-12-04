@@ -1,5 +1,18 @@
+import { createBalancePanel } from './wb-panel.js'
 import { parseRoom } from './room.js'
-import { catalog, glyph, make, light, setup, validate, aim, clamp, supply, beamAt, mounts } from './model.js'
+import {
+  catalog,
+  glyph,
+  make,
+  light,
+  setup,
+  validate,
+  aim,
+  clamp,
+  supply,
+  beamAt,
+  mounts,
+} from './model.js?v=wb1'
 import { createPlan, escapeHtml as esc } from './plan.js'
 const $ = (id) => document.getElementById(id)
 const storageKey = 'care-lighting-project-v1'
@@ -131,6 +144,24 @@ function remove() {
   save()
   render()
 }
+const wbPanel = createBalancePanel({
+  scene,
+  commit(fn) {
+    checkpoint()
+    fn()
+    save()
+    render()
+  },
+  refresh() {
+    cameraInfo()
+    updateStage()
+  },
+  example() {
+    newSetup(setup('wb'))
+  },
+  download: file,
+  notify: toast,
+})
 function updateStage() {
   if (!stage || frameRequest) return
   frameRequest = requestAnimationFrame(() => {
@@ -157,7 +188,7 @@ function cameraInfo() {
   $('cameras').replaceChildren(...cams.map((o) => new Option(o.name, o.id)))
   if (active) $('cameras').value = active.id
   $('cameras').hidden = mode === 'orbit' || !cams.length
-  $('feed').textContent = mode === 'orbit' ? '3D SET' : 'CAMERA'
+  $('feed').textContent = mode === 'orbit' ? '3D SET' : active?.wb?.held ? 'CAMERA · WB 고정' : 'CAMERA'
   $('lens').textContent =
     mode === 'orbit' ? '드래그 회전 · 휠 확대' : active ? active.lens + ' mm  /  16:9' : ''
   document.querySelector('.marks').hidden = mode === 'orbit' || !active
@@ -170,6 +201,7 @@ function cameraInfo() {
         : '')
   $('stageMessage').hidden = !msg
   $('stageMessage').textContent = msg
+  wbPanel.controls(stageError || (!stage ? '3D 세트를 불러오는 중…' : ''))
 }
 function list() {
   const s = scene()
@@ -860,8 +892,8 @@ historyButtons()
 render()
 if (loadWarning) toast(loadWarning)
 try {
-  const { createStage } = await import('./stage.js')
-  stage = await createStage($('screen'))
+  const { createStage } = await import('./stage.js?v=wb1')
+  stage = await createStage($('screen'), wbPanel)
   stage.setMode(mode)
   stage.update(scene())
   cameraInfo()

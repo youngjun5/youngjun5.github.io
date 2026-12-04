@@ -702,3 +702,172 @@ dialog::backdrop {
     width: min(100%, 177.7778cqh);
   }
 }
+
+.wb {
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  border-radius: 10px;
+  margin-top: 14px;
+  scroll-margin-top: 12px;
+  overflow: hidden;
+}
+.wb summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.wb summary::-webkit-details-marker {
+  display: none;
+}
+.wb summary:focus-visible,
+#wbPick:focus-visible {
+  outline: 2px solid var(--lime);
+  outline-offset: -3px;
+}
+.wbTitle {
+  font-weight: 700;
+  font-size: 14px;
+}
+.wbSummary {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wbSummary b {
+  display: inline-block;
+  margin-left: 8px;
+}
+.wb[open] .wbSummary b {
+  transform: rotate(180deg);
+}
+.wbBody {
+  border-top: 1px solid var(--edge);
+  padding: 14px 16px;
+}
+.wbIntro,
+.wbControls,
+.wbFoot,
+.wb figcaption {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wbIntro {
+  justify-content: space-between;
+}
+.wbIntro p,
+.wbExplain,
+.wbFoot {
+  font-size: 13px;
+  line-height: 1.6;
+}
+.wbIntro p,
+.wbExplain {
+  margin: 0;
+}
+.wbControls {
+  margin: 12px 0;
+}
+.wbControls label {
+  font-size: 12px;
+  color: var(--muted);
+}
+.wbControls input[type='number'] {
+  width: 74px;
+}
+.wbControls select {
+  max-width: 145px;
+}
+.wbPair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.wb figure {
+  min-width: 0;
+  margin: 0;
+  padding-bottom: 9px;
+  background: #14191b;
+  border: 1px solid var(--edge);
+  border-radius: 7px;
+  overflow: hidden;
+}
+.wb figcaption {
+  justify-content: space-between;
+  padding: 9px 11px;
+  font-size: 13px;
+}
+.wb figcaption output {
+  font-size: 12px;
+  color: var(--lime);
+}
+.wb canvas {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16/9;
+  height: auto;
+  background: #101516;
+}
+#wbPick {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  position: relative;
+  cursor: crosshair;
+}
+.wb figure > button:last-child {
+  margin: 8px 9px 0;
+  font-size: 11px;
+}
+#wbMark {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #eff5e5;
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 1px #14201a,
+    inset 0 0 0 1px #14201a;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+.wbExplain {
+  color: #d1e2bc;
+  margin: 10px 0 4px;
+}
+.wbFoot {
+  color: var(--muted);
+}
+#wbStatus:empty {
+  display: none;
+}
+#wbStatus {
+  margin: 6px 0;
+}
+.wbBody [hidden] {
+  display: none;
+}
+@media (max-width: 680px) {
+  .wbBody {
+    padding: 10px;
+  }
+  .wbPair {
+    grid-template-columns: 1fr;
+  }
+  .wbControls {
+    gap: 8px;
+  }
+  .wbIntro p,
+  .wbExplain {
+    font-size: 12px;
+  }
+}
+.wbMethod {
+  margin: 3px 0 10px;
+}

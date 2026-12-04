@@ -1,5 +1,7 @@
-import * as T from './vendor/engine.js'
-import { rad, light, supply, beamAt } from './model.js'
+import * as T from './vendor/engine.js?v=wb1'
+import { kelvinColor, keyReading } from './wb-color.js'
+import { createWhiteBalanceRenderer } from './wb-renderer.js'
+import { rad, light, supply, beamAt } from './model.js?v=wb1'
 
 const geom = {
   cube: new T.BoxGeometry(),
@@ -35,15 +37,7 @@ function mesh(g, shape, color, x, y, z, sx, sy, sz) {
   g.add(m)
   return m
 }
-function kelvinColor(k) {
-  const t = k / 100
-  const r = t <= 66 ? 255 : 329.6987 * Math.pow(t - 60, -0.1332)
-  const g = t <= 66 ? 99.4708 * Math.log(t) - 161.1196 : 288.1222 * Math.pow(t - 60, -0.0755)
-  const b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177 * Math.log(t - 10) - 305.0448
-  const byte = (v) => Math.max(0, Math.min(255, Math.round(v)))
-  return new T.Color((byte(r) << 16) | (byte(g) << 8) | byte(b))
-}
-export async function createStage(canvas) {
+export async function createStage(canvas, balancePanel) {
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
@@ -52,7 +46,10 @@ export async function createStage(canvas) {
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6))
   const scene = new T.Scene()
   scene.background = new T.Color('#222a30')
-  scene.add(new T.HemisphereLight(0xe2ecff, 0x786e64, 0.24))
+  const ambient = new T.HemisphereLight(0xe2ecff, 0x786e64, 0.24)
+  scene.add(ambient)
+  const balance = createWhiteBalanceRenderer(renderer, scene)
+  let activeCamera
   const stage = new T.Group()
   scene.add(stage)
   const cam = new T.PerspectiveCamera(30, 16 / 9, 0.035, 120)
@@ -270,6 +267,7 @@ export async function createStage(canvas) {
   }
   function update(s) {
     lastScene = s
+    ambient.intensity = s.ambient ?? 0.24
     if (s.room !== roomSource) {
       if (roomMesh) {
         stage.remove(roomMesh)
@@ -313,6 +311,7 @@ export async function createStage(canvas) {
     const active =
       s.items.find((o) => o.kind === 'camera' && o.id === s.activeCamera) ||
       s.items.find((o) => o.kind === 'camera')
+    activeCamera = active
     const visible = new Set()
     hasCamera = Boolean(active)
     let shadowCount = 0
@@ -375,6 +374,7 @@ export async function createStage(canvas) {
         discard(entry)
         nodes.delete(id)
       }
+    balance.install()
     request()
   }
   function draw() {
@@ -382,12 +382,45 @@ export async function createStage(canvas) {
     const w = canvas.clientWidth,
       h = canvas.clientHeight
     if (!w || !h) return
-    renderer.setSize(w, h, false)
+    if (
+      canvas.width !== Math.floor(w * renderer.getPixelRatio()) ||
+      canvas.height !== Math.floor(h * renderer.getPixelRatio())
+    )
+      renderer.setSize(w, h, false)
     const eye = mode === 'orbit' ? orbitCam : cam
     eye.aspect = w / h
     eye.updateProjectionMatrix()
     if (mode === 'camera' && !hasCamera) renderer.clear()
-    else renderer.render(scene, eye)
+    else balance.draw(eye, mode === 'camera' ? activeCamera?.wb?.held?.gains : null)
+    if (!balancePanel?.open(lastScene) || !activeCamera || !lastScene) return
+    // Both takes use the active camera even when the main monitor is orbiting the set.
+    cam.aspect = 16 / 9
+    cam.updateProjectionMatrix()
+    const fixtureGroup = nodes.get(activeCamera.id)?.group
+    if (fixtureGroup) fixtureGroup.visible = false
+    if (grid) grid.visible = false
+    const oldUpdates = renderer.shadowMap.autoUpdate
+    try {
+      renderer.shadowMap.autoUpdate = false
+      const { source, point } = balancePanel.references(lastScene, activeCamera)
+      const key = keyReading(source)
+      const mixed = balance.measure(cam, point, canvas.width, Math.round((canvas.width * 9) / 16))
+      for (const [slot, value] of [
+        ['key', key],
+        ['mixed', mixed],
+      ]) {
+        balance.draw(cam, value?.gains)
+        balancePanel.capture(slot, canvas)
+      }
+      balancePanel.report(lastScene, activeCamera, key, mixed)
+    } finally {
+      renderer.shadowMap.autoUpdate = oldUpdates
+      if (fixtureGroup) fixtureGroup.visible = true
+      if (grid) grid.visible = true
+      eye.aspect = w / h
+      eye.updateProjectionMatrix()
+      balance.draw(eye, mode === 'camera' ? activeCamera.wb?.held?.gains : null)
+    }
   }
   function request() {
     if (!queued) {

@@ -1,5 +1,5 @@
 import { outline } from './room.js'
-import { catalog, light, clamp, rad } from './model.js'
+import { catalog, light, clamp, rad } from './model.js?v=wb1'
 export const escapeHtml = (v) =>
   String(v).replace(
     /[&<>"']/g,
