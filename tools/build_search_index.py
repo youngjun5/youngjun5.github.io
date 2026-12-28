@@ -2,14 +2,13 @@
 """케어센터 허브 전역 검색용 색인 생성.
 
 각 방의 데이터에서 '제목 + 짧은 설명'만 뽑아 search-index.json 으로 만든다.
-방 데이터(gear_data.json, sentences.json, torah_data.json)가 바뀌면 다시 돌릴 것:
+방 데이터(gear_data.json, sentences.json)가 바뀌면 다시 돌릴 것:
     python3 tools/build_search_index.py
 일정(팀 달력)은 Supabase에서 실시간으로 읽으므로 여기 포함하지 않는다.
 """
 import json, os, re, sys
 
 BASE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-HEB = re.compile(r'[֐-׿\u200F\u200E]+')
 out = []
 
 
@@ -34,16 +33,6 @@ gear = load('gear/gear_data.json') or []
 for g in gear:
     bits = [b for b in (g.get('cat'), g.get('loc'), g.get('status')) if b]
     add('장비', 'gear/', g.get('name'), ' · '.join(bits))
-
-# ── 토라포션 ──────────────────────────────────────────
-torah = load('torah/torah_data.json') or []
-for t in torah:
-    title = HEB.sub('', t.get('title', ''))
-    title = re.sub(r'\(\s*[/\s]*\)', '', title)
-    title = re.sub(r'\s{2,}', ' ', title).strip(' -—')
-    m = re.search(r'토라 본문:</strong>\s*([^<]+)', t.get('html', ''))
-    ref = re.sub(r'\s+', ' ', m.group(1)).strip() if m else t.get('cat', '')
-    add('토라포션', 'torah/', title, ref)
 
 # ── 영어 공부방 ───────────────────────────────────────
 eng = load('english/sentences.json') or {}

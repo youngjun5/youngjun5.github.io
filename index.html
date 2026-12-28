@@ -196,7 +196,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-label="전역 검색">
   <div class="sbar">
-    <input class="sinput" id="sq" type="search" placeholder="방 · 일정 · 장비 · 토라포션 · 영어 문장" autocomplete="off" enterkeyhint="search">
+    <input class="sinput" id="sq" type="search" placeholder="방 · 일정 · 장비 · 영어 문장" autocomplete="off" enterkeyhint="search">
     <button class="scancel" id="sclose">닫기</button>
   </div>
   <div class="sbody" id="sbody"></div>
@@ -228,13 +228,6 @@ var ROOMS = [
       status: "live"
     },
     {
-      title: "조명 스튜디오",
-      desc: "촬영 조명 배치도 · 3D 세트와 카메라 프레임 미리보기",
-      href: "./lighting/",
-      icon: "gear",
-      status: "live"
-    },
-    {
       title: "CARE EQUIPMENT",
       desc: "우리 팀 장비의 사진 · 기능 · 함께 쓰는 장비와 팀 코멘트",
       href: "./gear/equipment/",
@@ -256,27 +249,6 @@ var ROOMS = [
       status: "live"
     },
     {
-      title: "촬영",
-      desc: "프로젝트별 촬영 지시서",
-      href: "https://youngjun5.github.io/shoots/",
-      icon: "clapper",
-      status: "live"
-    },
-    {
-      title: "케어스크립트",
-      desc: "촬영 현장 기록용 스크립터",
-      href: "https://youngjun5.github.io/carescript/",
-      icon: "script",
-      status: "live"
-    },
-    {
-      title: "토라포션",
-      desc: "주차별 토라 포션 묵상",
-      href: "https://youngjun5.github.io/torah/",
-      icon: "scroll",
-      status: "live"
-    },
-    {
       title: "영어 공부방",
       desc: "하루 30단어 · 영어 단어 3000",
       href: "https://youngjun5.github.io/english/",
@@ -288,13 +260,6 @@ var ROOMS = [
       desc: "무료 팀 회의 · 초대 링크로 참여",
       href: "./meet/",
       icon: "phone",
-      status: "live"
-    },
-    {
-      title: "캐릭터 시트",
-      desc: "인물·캐릭터 사진으로 참고 시트 만들기",
-      href: "https://youngjun5.github.io/charsheet/",
-      icon: "faces",
       status: "live"
     },
     {
@@ -445,8 +410,8 @@ function esc2(v){ return String(v==null?'':v).replace(/[&<>]/g,function(c){retur
   function render(raw){
     var needle = raw.trim().toLowerCase();
     if (!needle){
-      body.innerHTML = '<div class="smsg">방 이름, 장비, 토라 포션, 영어 문장, 일정을 한 번에 찾습니다.' +
-        '<div class="shint">' + ['a7m4','토라','오메르','촬영','인사'].map(function(w){
+      body.innerHTML = '<div class="smsg">방 이름, 장비, 영어 문장, 일정을 한 번에 찾습니다.' +
+        '<div class="shint">' + ['a7m4','공모전','촬영','인사'].map(function(w){
           return '<button data-w="' + w + '">' + w + '</button>'; }).join('') + '</div></div>';
       [].forEach.call(body.querySelectorAll('.shint button'), function(b){
         b.onclick = function(){ q.value = b.dataset.w; render(b.dataset.w); q.focus(); };
