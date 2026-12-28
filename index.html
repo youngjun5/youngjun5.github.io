@@ -278,11 +278,10 @@ var ROOMS = [
     },
     {
       title: "SoliDeo:MYSTAGE",
-      desc: "영화 제작 관리 문서",
+      desc: "촬영 세팅 랩 · 장비 3D 리그 조립과 세트 배치",
       href: "https://youngjun5.github.io/mystage/",
       icon: "film",
-      status: "live",
-      summary: "offmic"
+      status: "live"
     },
     {
       title: "CARECOLOR",
@@ -526,33 +525,6 @@ function esc2(v){ return String(v==null?'':v).replace(/[&<>]/g,function(c){retur
       }
       pull();
       db.channel('hub-agenda').on('postgres_changes', { event: '*', schema: 'public', table: SB.table, filter: 'id=eq.' + SB.row }, pull).subscribe();
-    }
-  })();
-</script>
-
-<script src="mystage/data.js"></script>
-<script>
-  /* SoliDeo:MYSTAGE 카드 요약 — 저장된 최신 데이터(없으면 초기 데이터)로 진행률·다음 할 일·미정 칸 수를 보여줌 */
-  (function () {
-    var el = document.querySelector('.tsum[data-sum="offmic"]');
-    if (!el || !window.OFFMIC) return;
-    function esc(v) { return String(v == null ? '' : v).replace(/[&<>]/g, function (c) { return c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;'; }); }
-    function show(d) {
-      var m = OFFMIC.summary(d);
-      el.innerHTML = '<span>' + esc((d && d.subtitle) || OFFMIC.DEFAULT.subtitle) + ' · 목표 ' + esc(OFFMIC.target) + '</span>' +
-        '<span><b>' + m.done + '/' + m.total + '</b> 단계 완료 · 미정·확인 필요 <b>' + m.open + '</b></span>' +
-        '<span>다음: ' + esc(m.next ? m.next.stage : '없음') + '</span>';
-    }
-    show(null);
-    if (window.supabase && window.supabase.createClient) {
-      var db = window.supabase.createClient('https://mgvqhrdhshpuamihfvnp.supabase.co', 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im1ndnFocmRoc2hwdWFtaWhmdm5wIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg2MTE4NjQsImV4cCI6MjEwNDE4Nzg2NH0.fjDJuG-47YHU63lydUSZGAGg3FQ-DLGLp9ufnJ4SN30');
-      function pull() {
-        db.from('carescript').select('content').eq('id', OFFMIC.row).maybeSingle().then(function (res) {
-          if (!res.error && res.data && res.data.content && res.data.content.masterSchedule && res.data.content.schema === OFFMIC.schema) show(res.data.content);
-        });
-      }
-      pull();
-      db.channel('hub-offmic').on('postgres_changes', { event: '*', schema: 'public', table: 'carescript', filter: 'id=eq.' + OFFMIC.row }, pull).subscribe();
     }
   })();
 </script>
