@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>플로우 코너스</title>
+<style>body{margin:0;display:grid;place-items:center;height:100vh;font:15px -apple-system,system-ui,sans-serif;color:#666;background:#f6f5f2}</style>
+</head>
+<body>
+<p id="msg">작업실 여는 중</p>
+<script>
+// 원본 앱(app.html)은 맥북 서버를 부른다 → sw.js가 브라우저 안에서 대신 응답한다. 그게 준비된 뒤에 연다.
+if (!("serviceWorker" in navigator)) {
+  document.getElementById("msg").textContent = "이 브라우저에서는 작업실을 열 수 없음";
+} else if (navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL.endsWith("/flowcorners/sw.js")) {
+  location.replace("app.html");
+} else {
+  navigator.serviceWorker.register("sw.js", { scope: "./" });
+  navigator.serviceWorker.addEventListener("controllerchange", () => location.replace("app.html"));
+}
+</script>
+</body>
+</html>

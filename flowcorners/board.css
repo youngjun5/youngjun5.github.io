@@ -1,0 +1,355 @@
+:root {
+  --accent: #a14122;
+}
+.top {
+  height: 54px;
+}
+.shell {
+  min-height: calc(100vh - 54px);
+  grid-template-columns: 184px minmax(0, 1fr);
+}
+.brand {
+  font-size: 23px;
+}
+main {
+  padding: 30px clamp(18px, 3vw, 48px) 35px;
+}
+.workbar {
+  margin: 18px 0 14px;
+}
+.workbar > .actions {
+  margin-bottom: 7px;
+}
+h1 {
+  font-size: clamp(29px, 3.1vw, 44px);
+}
+.eyebrow {
+  margin-bottom: 6px;
+}
+.meta {
+  margin-top: 8px;
+}
+.assist {
+  background: #e7ecdc;
+  color: #344027;
+  border: 1px solid #cbd4bb;
+  border-radius: 6px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.assist:hover {
+  background: #d9e2c8;
+}
+.studio-view main {
+  padding-bottom: 14px;
+}
+.board-tools,
+.board-insert,
+.board-status,
+.zoom {
+  display: flex;
+  align-items: center;
+}
+.board-tools {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: #fffefa;
+  padding: 8px 11px;
+  border: 1px solid #d6d8ce;
+  border-radius: 8px 8px 0 0;
+}
+.board-insert {
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.board-tools button {
+  font-size: 13px;
+  padding: 5px 8px;
+  border-radius: 4px;
+}
+.board-tools button:hover,
+.board-tools button[aria-pressed="true"] {
+  background: #e6e9dd;
+}
+.board-insert button[data-insert]::before {
+  content: "";
+  display: inline-block;
+  width: 8px;
+  height: 10px;
+  margin-right: 6px;
+  background: #f3d58c;
+  border: 1px solid #0002;
+  border-radius: 2px;
+}
+.board-insert button[data-insert="document"]::before {
+  background: #cdc5e7;
+}
+.board-insert button[data-insert="link"]::before {
+  background: #b8d7e7;
+}
+.board-insert button[data-insert="image"]::before {
+  background: #e8c1aa;
+}
+.board-insert button[data-insert="tasks"]::before {
+  background: #c4d6ae;
+}
+.tool-div {
+  height: 16px;
+  width: 1px;
+  background: #d7dacf;
+  margin: 0 4px;
+}
+.zoom {
+  gap: 2px;
+}
+.zoom output {
+  font:
+    11px ui-monospace,
+    monospace;
+  min-width: 34px;
+  text-align: center;
+}
+.viewport {
+  border-radius: 0;
+  border-top: 0;
+  min-height: 390px;
+  height: calc(100vh - 318px);
+  background: #eeeee7;
+}
+.studio-view #stage {
+  background-image: radial-gradient(#bec2b5 1px, transparent 1px);
+  background-size: 18px 18px;
+  touch-action: none;
+}
+.board-status {
+  border: 1px solid #d6d8ce;
+  border-top: 0;
+  border-radius: 0 0 8px 8px;
+  padding: 7px 12px;
+  color: #65695e;
+  gap: 10px;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.material {
+  width: 238px;
+  border-radius: 6px;
+  box-shadow: 0 3px 8px #282d1c14;
+  border: 1px solid #bec0b55c;
+  padding: 0 0 11px;
+  min-height: 100px;
+}
+.material .handle {
+  padding: 10px 13px 5px;
+  font:
+    650 11px/1.4 Inter,
+    "Apple SD Gothic Neo",
+    sans-serif;
+  letter-spacing: 0.02em;
+  color: #535649;
+}
+.material .tile-title {
+  padding: 5px 13px;
+  font-size: 17px;
+  line-height: 1.4;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.material .tile-excerpt {
+  margin: 1px 13px 3px;
+  font-size: 13px;
+  white-space: pre-line;
+  line-height: 1.55;
+  color: #535749;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.material .board-photo {
+  height: 115px;
+  margin: 4px 0;
+  object-fit: cover;
+}
+.material.cream {
+  background: #f7e8b5;
+}
+.material.sage {
+  background: #e1eacc;
+}
+.material.lavender {
+  background: #e9e2f2;
+}
+.material.blue {
+  background: #dceaf1;
+}
+.material.white,
+.material.shot {
+  background: #fffef9;
+}
+.tasklines {
+  padding: 0 13px;
+}
+.tasklines label {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  margin: 4px 0;
+}
+.tasklines label span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tasklines input,
+#aiPreview input[type="checkbox"] {
+  width: auto;
+  accent-color: #536842;
+}
+.tasklines input:checked + span {
+  text-decoration: line-through;
+}
+.link-out {
+  display: block;
+  margin: 3px 13px 0;
+  font-size: 12px;
+  color: #3a6170;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.connecting .tile {
+  cursor: crosshair;
+}
+.connecting .tile:hover,
+.tile.picked {
+  outline: 2px solid #a25d35;
+}
+.board-status span:last-child {
+  white-space: nowrap;
+}
+.studio-view #wires {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.studio-view #wires line {
+  stroke: #9b9e8e;
+  stroke-width: 2;
+}
+.assistant-dialog {
+  width: 610px;
+}
+.ai-info {
+  font-size: 12px;
+  color: #57664b;
+  border-bottom: 1px solid #e5e5db;
+  padding-bottom: 12px;
+}
+.ai-info i {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 100%;
+  background: #70974e;
+  margin-right: 4px;
+}
+#generate {
+  margin-top: 9px;
+}
+#aiPreview {
+  margin-top: 13px;
+  font-size: 14px;
+}
+#aiPreview h3 {
+  font-size: 15px;
+  margin-bottom: 7px;
+}
+#aiPreview article,
+#aiPreview details {
+  background: #f2f3ec;
+  border: 1px solid #dfe2d5;
+  border-radius: 6px;
+  margin: 6px 0;
+  padding: 9px 12px;
+}
+#aiPreview article label {
+  margin: 0 0 6px;
+}
+#aiPreview input[type="text"] {
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+#aiPreview p {
+  white-space: pre-wrap;
+}
+#removeMaterial {
+  margin-top: 15px;
+}
+@media (max-width: 950px) {
+  .shell {
+    grid-template-columns: 148px minmax(0, 1fr);
+  }
+  main {
+    padding: 22px 14px;
+  }
+  .board-tools button {
+    padding: 4px 6px;
+  }
+}
+@media (max-width: 620px) {
+  .shell {
+    display: block;
+  }
+  .top {
+    height: 48px;
+  }
+  .workbar {
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  #views {
+    gap: 10px;
+  }
+  .workbar > .actions {
+    margin-left: auto;
+  }
+  .workbar .assist {
+    font-size: 12px;
+    padding: 6px 8px;
+  }
+  .viewport {
+    height: 56vh;
+    min-height: 330px;
+  }
+  .board-status span:first-child {
+    display: none;
+  }
+  .board-insert {
+    gap: 0;
+  }
+  .board-status {
+    justify-content: flex-end;
+  }
+}
+.material audio,
+.material video {
+  display: block;
+  width: calc(100% - 20px);
+  margin: 6px 10px;
+}
+.material video {
+  max-height: 118px;
+  background: #242821;
+  border-radius: 4px;
+}
+.material audio {
+  height: 32px;
+}

@@ -1,7 +1,7 @@
 // CARECENTER 홈 PWA service worker.
 // HTML은 항상 네트워크에서 새로 받아온다 — "설치된 앱이 예전 버전에 멈춰있다"는 문제를 막기 위함.
 // 정적 자산(아이콘 등)만 캐시해서 설치 가능성/오프라인 아이콘 정도만 지원.
-const CACHE = "studio-shell-v21"; // v20->v21: MYSTAGE를 촬영 세팅 랩으로 교체
+const CACHE = "studio-shell-v22"; // v21->v22: 케어노트 카드를 플로우 코너스로 교체
 const STATIC = ["./icon-192.png", "./icon-512.png", "./manifest.json"];
 
 self.addEventListener("install", (e) => {
@@ -23,6 +23,7 @@ self.addEventListener("fetch", (e) => {
   if (url.origin !== location.origin) return;
   if (url.pathname.indexOf("/carenote/") === 0) return;   // 다른 방(앱)의 서비스워커 몫
   if (url.pathname.startsWith("/meet/")) return;
+  if (url.pathname.indexOf("/flowcorners/") === 0) return; // 플로우 코너스 — 자기 서비스워커(sw.js)가 따로 있음
   if (url.pathname.indexOf("/gear/") === 0) return;        // 자주 갱신되는 데이터 — 캐시 없이 항상 최신으로
   if (url.pathname.indexOf("/english/") === 0) return;       // 영어 공부방 — 문장 데이터가 갱신되므로 항상 최신으로
   if (url.pathname.indexOf("/calendar/") === 0) return;      // 팀 달력 — 실시간 일정, 캐시 없이 항상 최신으로
