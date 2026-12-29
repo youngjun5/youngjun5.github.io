@@ -277,6 +277,7 @@
   </footer>
 </div>
 
+<script src="sync.js"></script>
 <script>
 (function(){
   "use strict";
@@ -516,7 +517,17 @@
       dbRef.doc("progress/state").set(state).catch(function(){ saveLocal(state); });
     } else {
       saveLocal(state);
+      SYNC.soon();
     }
+  }
+
+  // 다른 기기 기록과 합치기 (english/sync.js)
+  var pulled = null;
+  var SYNC = EngSync.make("english-sentence", EngSync.mergeSentence,
+    function(){ return pulled === null ? loadLocal() : state; },
+    function(m){ if (pulled === null) saveLocal(m); else { state = m; saveLocal(m); } });
+  function pullFirst(){
+    return Promise.race([SYNC.now(), new Promise(function(r){ setTimeout(r, 5000); })]);
   }
 
   // ---------- state logic ----------
@@ -876,8 +887,9 @@
     renderCurriculum();
   }
 
-  loadSentences().then(loadState).then(function(s){
+  loadSentences().then(pullFirst).then(loadState).then(function(s){
     state = normalizeState(s);
+    pulled = true;
     activePack = state.activePack || "main";
     state.streak = computeStreak();
     renderAll();

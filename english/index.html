@@ -129,6 +129,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <header class="topbar" data-cc-replace>
     <a class="back" href="../">‹ 케어센터</a>
     <span class="spacer"></span>
+    <span data-cc-action id="syncTxt" style="font-size:12px;color:var(--ink-faint)"></span>
   </header>
   <nav class="tabs"><button class="tab on" data-view="home">오늘</button><button class="tab" data-view="list">단어 목록</button></nav>
   <main id="view"></main>
@@ -136,6 +137,7 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 <div class="dock" id="dock" hidden><div class="dock-in" id="dockIn"></div></div>
 <div class="modal" id="modal" hidden><div class="sheet" id="sheet"></div></div>
 
+<script src="sync.js"></script>
 <script>
 /* ═══ 설정 ═══
    영상(교포소리 영어 공부법) 기준: 가장 많이 쓰는 단어 3,000개 · 하루 30개 · 간격 반복 + 능동 회상(앞면은 단어만). */
@@ -152,12 +154,14 @@ function now(){return Date.now();}
 function endOfToday(){var d=new Date();d.setHours(23,59,59,999);return d.getTime();}
 function today(){var d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();}
 
-/* ═══ 진행 기록 (이 기기에 저장) ═══ */
+/* ═══ 진행 기록 (이 기기 + 공유 저장, sync.js) ═══ */
 function load(){
   try{P=JSON.parse(localStorage.getItem(LS));}catch(e){}
   if(!P||!P.cards) P={cards:{},introduced:0,newDay:'',newToday:0,days:[]};
 }
-function save(){try{localStorage.setItem(LS,JSON.stringify(P));}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(P));}catch(e){}}
+function save(){saveLocal();SYNC.soon();}
+var SYNC=EngSync.make('english-vocab',EngSync.mergeVocab,function(){return P;},function(m){P=m;saveLocal();if(!session)render();});
 /* 일차(DAY)는 '완료 체크'를 눌러야만 다음으로 넘어감. 그날 30개 중 아직 안 본 단어만 새 단어로 나옴 */
 function rollDay(){ if(!P.day) P.day=Math.floor(P.introduced/PER_DAY)+1; }
 function dayWords(){ return WORDS.slice((P.day-1)*PER_DAY,P.day*PER_DAY); }
@@ -217,7 +221,7 @@ function nextCard(){
 }
 function rate(w,r){
   var t=now(), isNew=!P.cards[w];
-  P.cards[w]=schedule(P.cards[w],r,t);
+  P.cards[w]=schedule(P.cards[w],r,t); P.cards[w].t=t;
   if(isNew){P.introduced++;P.newToday=(P.newDay===today()?P.newToday:0)+1;P.newDay=today();}
   if(P.days.indexOf(today())<0){P.days.push(today());if(P.days.length>400)P.days.shift();}
   save();
@@ -342,7 +346,7 @@ document.addEventListener('keydown',function(e){
 document.addEventListener('visibilitychange',function(){ if(!document.hidden&&!session&&view==='home') render(); });
 
 /* ═══ 시작 ═══ */
-load(); render();
+load(); render(); SYNC.now();
 fetch('words.json',{cache:'no-cache'}).then(function(r){return r.json();}).then(function(d){
   WORDS=d.words; WORDS.forEach(function(x){BY[x.w]=x;}); render();
 }).catch(function(){ document.getElementById('view').innerHTML='<div class="empty">단어 파일을 불러오지 못했어요. 인터넷 연결을 확인해 주세요.</div>'; });
