@@ -194,6 +194,7 @@ footer a {
 }
 
 header {
+  position:relative;
   z-index:1;
   display:flex;
   flex-wrap:wrap;
@@ -232,15 +233,14 @@ header button:hover {
   display:flex;
 }
 
-#options {
-  position:relative;
-}
-
 #options div {
   position:absolute;
   width:min(270px,92vw);
-  right:0;
-  top:calc(100% + .6rem);
+  right:max(.5rem,env(safe-area-inset-right));
+  top:100%;
+  max-height:calc(100vh - 100% - 1rem);
+  max-height:calc(100dvh - 100% - 1rem);
+  overflow:auto;
   background:#20382e;
   padding:.9rem;
   border-radius:8px;
@@ -258,6 +258,8 @@ header button:hover {
 
 #call-status:not(:empty) {
   position:fixed;
+  max-width:min(95vw,36rem);
+  margin:0;
   bottom:4.5rem;
   align-self:center;
   background:#163c2d;
@@ -290,10 +292,5 @@ dialog::backdrop {
   header button,header summary {
     font-size:.8rem;
     padding:.55rem .4rem;
-  }
-  #options div {
-    position:fixed;
-    right:.5rem;
-    top:3.2rem;
   }
 }

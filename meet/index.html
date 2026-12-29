@@ -10,8 +10,8 @@
   <link rel="icon" href="./phone-192.png">
   <link rel="apple-touch-icon" href="./phone-180.png">
   <link rel="manifest" href="./manifest.webmanifest">
-  <link rel="stylesheet" href="./meet.css?v=2">
-  <script defer src="./meet.js?v=4"></script>
+  <link rel="stylesheet" href="./meet.css?v=3">
+  <script defer src="./meet.js?v=7"></script>
 </head>
 <body>
 <main id="lobby">
@@ -19,7 +19,7 @@
   <article>
     <img class="symbol" src="./phone-192.png" width="48" height="48" alt="">
     <h1>미팅코너즈</h1>
-    <p class="intro">주최자 포함 10명까지 함께할 수 있습니다. 회의를 만들고 초대 링크를 공유하세요.</p>
+    <p class="intro">회의를 만들고 초대 링크를 공유하세요. 참여자가 많으면 기기와 인터넷 환경에 따라 통화 품질이 낮아질 수 있습니다.</p>
     <form id="entry">
       <label for="name">회의에서 사용할 이름 <small>선택</small></label>
       <input id="name" maxlength="40" autocomplete="off" placeholder="예: 지은">
@@ -56,6 +56,7 @@
     <strong>미팅코너즈</strong>
     <button type="button" id="copy">초대 링크 복사</button>
     <details id="options"><summary>연결 도움</summary><div>
+      <p>소리나 영상이 나오지 않으면 주소창의 사이트 설정에서 마이크·카메라를 허용하고 장치 연결을 확인한 뒤 재입장하세요.</p>
       <p>4K로 공유하려면 3840 × 2160 이상의 화면을 선택하세요. 수신 화질은 회선과 기기에 따라 달라집니다.</p>
       <p>일부 팀원의 영상이나 소리가 계속 빠지면 재입장할 때 ‘무료 중계 서버로 연결’을 선택하세요.</p>
       <button id="retry">장치 선택 후 재입장</button>
