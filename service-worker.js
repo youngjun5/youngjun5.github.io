@@ -1,7 +1,7 @@
 // CARECENTER 홈 PWA service worker.
 // HTML은 항상 네트워크에서 새로 받아온다 — "설치된 앱이 예전 버전에 멈춰있다"는 문제를 막기 위함.
 // 정적 자산(아이콘 등)만 캐시해서 설치 가능성/오프라인 아이콘 정도만 지원.
-const CACHE = "studio-shell-v22"; // v21->v22: 케어노트 카드를 플로우 코너스로 교체
+const CACHE = "studio-shell-v23"; // v22->v23: CARECOLOR 삭제, MYSTAGE 홈페이지 연결, 촬영 세팅 랩 분리
 const STATIC = ["./icon-192.png", "./icon-512.png", "./manifest.json"];
 
 self.addEventListener("install", (e) => {
@@ -32,7 +32,7 @@ self.addEventListener("fetch", (e) => {
   if (url.pathname.indexOf("/offmic/") === 0) return;         // 옛 주소 → /mystage/ 로 넘겨줌
   if (url.pathname.indexOf("/mystage/") === 0) return;        // SoliDeo:MYSTAGE(촬영 세팅 랩) — 캐시 없이 항상 최신으로
   if (url.pathname.indexOf("/isaiah61/") === 0) return;       // ISAIAH 61 — 실시간 편집 데이터, 캐시 없이 항상 최신으로
-  if (url.pathname.indexOf("/carecolor/") === 0) return;      // CARECOLOR — 실시간 편집 데이터, 캐시 없이 항상 최신으로
+  if (url.pathname.indexOf("/rig/") === 0) return;            // 촬영 세팅 랩 — 캐시 없이
   if (url.pathname.indexOf("/kit/") === 0) return;            // 장비 셋업 — 실시간 편집 데이터, 캐시 없이 항상 최신으로
   if (url.pathname.indexOf("/gearnews/") === 0) return;       // 장비 소식 — 매일 아침 자동 갱신되는 데이터, 캐시 없이 항상 최신으로
   if (url.pathname.indexOf("/contests/") === 0) return;       // 공모전 공고 — 매일 아침 자동 갱신되는 데이터, 캐시 없이 항상 최신으로
