@@ -4,6 +4,8 @@ const el = id => document.getElementById(id);
 const home = new URL('./', location.href);
 const keyPattern = /^[a-f0-9]{32}$/;
 const provider = new URL('https://vdo.ninja/');
+// KakaoTalk's in-app browser may not grant camera or microphone access.
+const kakao = /KAKAOTALK/i.test(navigator.userAgent);
 let roomKey = '';
 let destination = '';
 let entryVersion = 0;
@@ -43,7 +45,8 @@ function renderLobby(message = '') {
   el('call').hidden = true;
   el('lobby').hidden = false;
   el('enter').disabled = invalid;
-  el('enter').textContent = roomKey ? '회의에 입장' : '새 회의 만들고 입장';
+  el('enter').textContent = kakao ? 'Safari·Chrome으로 열기' : roomKey ? '회의에 입장' : '새 회의 만들고 입장';
+  if (kakao && !invalid) message ||= '카카오톡 안에서는 카메라·마이크가 연결되지 않을 수 있습니다. 버튼이 동작하지 않으면 카카오톡 공유 메뉴에서 다른 브라우저로 여세요.';
   el('invited').hidden = !roomKey;
   el('fresh').hidden = !roomKey && !invalid;
   el('manual').hidden = Boolean(roomKey);
@@ -238,6 +241,10 @@ el('lookup').addEventListener('submit', event => {
 el('entry').addEventListener('submit', async event => {
   event.preventDefault();
   if (el('enter').disabled || call) return;
+  if (kakao) {
+    location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+    return;
+  }
   const version = ++entryVersion;
   const address = location.href;
   el('enter').disabled = true;
@@ -247,7 +254,9 @@ el('entry').addEventListener('submit', async event => {
     if (version !== entryVersion || address !== location.href) return;
     const material = toHex(new Uint8Array(digest));
     const config = new URLSearchParams({
-      room: 'care' + material.slice(0, 32), password: material.slice(32), webcam: '1',
+      // VDO.Ninja trims room names to 30 characters and shows an English alert.
+      // Sending the same first 30 keeps this room shared with older clients.
+      room: 'care' + material.slice(0, 26), password: material.slice(32), webcam: '1',
       // Share the viewing budget across all cameras as participants join.
       quality: '2', fps: '15', roombitrate: '12000', totalroombitrate: '1500',
       controlroombitrate: '1', language: 'kr', screensharebutton: '1',
